@@ -24,6 +24,7 @@ from .helpers.constants import (
     EIP8025,
     EIP8148,
     EIP8205,
+    EIP8479,
     ELECTRA,
     FULU,
     GLOAS,
@@ -732,7 +733,16 @@ with_capella_and_later = with_all_phases_from(CAPELLA)
 with_deneb_and_later = with_all_phases_from(DENEB)
 with_electra_and_later = with_all_phases_from(ELECTRA)
 with_fulu_and_later = with_all_phases_from(FULU, all_phases=ALLOWED_TEST_RUNNER_FORKS)
+# KZG-specific sidecar and matrix tests do not describe the Merkle replacement.
+with_kzg_peer_das = with_all_phases_from(
+    FULU,
+    all_phases=[fork for fork in ALLOWED_TEST_RUNNER_FORKS if not is_post_fork(fork, EIP8479)],
+)
 with_gloas_and_later = with_all_phases_from(GLOAS, all_phases=ALLOWED_TEST_RUNNER_FORKS)
+with_gloas_kzg_peer_das = with_all_phases_from(
+    GLOAS,
+    all_phases=[fork for fork in ALLOWED_TEST_RUNNER_FORKS if not is_post_fork(fork, EIP8479)],
+)
 with_heze_and_later = with_all_phases_from(HEZE, all_phases=ALLOWED_TEST_RUNNER_FORKS)
 with_eip7805_and_later = with_all_phases_from(EIP7805, all_phases=ALLOWED_TEST_RUNNER_FORKS)
 with_eip8025_and_later = with_all_phases_from(EIP8025, all_phases=ALLOWED_TEST_RUNNER_FORKS)

@@ -104,3 +104,27 @@ def test_payload_proof_ssz_roundtrip_and_bound(spec, phases):
     assert spec.ExecutionPayload.deserialize(BytesIO(raw), len(raw)) == payload
     with pytest.raises(SSZValueError):
         spec.DependencyProof.deserialize(BytesIO(), spec.MAX_DEPENDENCY_PROOF_BYTES + 1)
+
+
+@with_phases([EIP8479])
+@spec_test
+def test_native_matrix_recovery_binds_each_blob(spec, phases):
+    blobs = [spec.Blob(), spec.Blob(bytes([1]) * 131072)]
+    matrix = spec.compute_matrix(blobs)
+    roots = spec.BlobCommitments(
+        data=[
+            spec.compute_blob_merkle_root(
+                spec.ExtendedBlob(
+                    b"".join(bytes(entry.cell) for entry in matrix if entry.row_index == row)
+                )
+            )
+            for row in range(2)
+        ]
+    )
+    partial = [entry for entry in matrix if entry.column_index < 64]
+    assert spec.recover_matrix(partial, roots) == matrix
+    with pytest.raises(AssertionError):
+        spec.recover_matrix(partial + [partial[0]], roots)
+    partial[0].authentication_path = matrix[128].authentication_path
+    with pytest.raises(AssertionError):
+        spec.recover_matrix(partial, roots)

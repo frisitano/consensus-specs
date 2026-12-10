@@ -87,3 +87,22 @@ def is_valid_blob_commitments(
 ) -> bool:
     raise NotImplementedError
 ```
+
+### Modified `on_execution_payload_envelope`
+
+```python
+def on_execution_payload_envelope(
+    store: Store, signed_envelope: SignedExecutionPayloadEnvelope
+) -> None:
+    envelope = signed_envelope.message
+    assert envelope.beacon_block_root in store.block_states
+    state = store.block_states[envelope.beacon_block_root]
+
+    # An authenticated empty bid requires no column retrieval. Nonempty bids
+    # retain the inherited sampling gate before any Engine validity verdict.
+    if state.latest_execution_payload_bid.blob_commitments:
+        assert is_data_available(envelope.beacon_block_root)
+
+    verify_execution_payload_envelope(state, signed_envelope, EXECUTION_ENGINE)
+    store.payloads[envelope.beacon_block_root] = envelope
+```

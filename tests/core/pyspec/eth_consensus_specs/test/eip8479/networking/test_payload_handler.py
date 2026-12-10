@@ -76,3 +76,40 @@ def test_payload_handler_requires_selected_data_and_engine_validity(spec, state)
     finally:
         spec.EXECUTION_ENGINE = original_engine
         spec.retrieve_column_sidecars_and_blob_commitments = original_retrieve
+
+
+@with_phases([EIP8479])
+@spec_state_test
+def test_empty_bid_handler_skips_retrieval_but_requires_engine(spec, state):
+    store, _ = get_genesis_forkchoice_store_and_block(spec, state.copy())
+    block = build_empty_block_for_next_slot(spec, state)
+    signed = state_transition_and_sign_block(spec, state, block)
+    root = spec.hash_tree_root(signed.message)
+    tick_store_to_slot(spec, store, block.slot, [])
+    spec.on_block(store, signed)
+    envelope = build_signed_execution_payload_envelope(spec, state, root, signed)
+    original_retrieve = spec.retrieve_column_sidecars_and_blob_commitments
+    original_engine = spec.EXECUTION_ENGINE
+
+    def unexpected_retrieval(_):
+        raise AssertionError("empty authenticated bid must not retrieve cells")
+
+    class Engine:
+        valid = False
+
+        def verify_and_notify_new_payload(self, request):
+            assert not request.blob_commitments
+            return self.valid
+
+    engine = Engine()
+    try:
+        spec.retrieve_column_sidecars_and_blob_commitments = unexpected_retrieval
+        spec.EXECUTION_ENGINE = engine
+        expect_assertion_error(lambda: spec.on_execution_payload_envelope(store, envelope))
+        assert root not in store.payloads
+        engine.valid = True
+        spec.on_execution_payload_envelope(store, envelope)
+        assert root in store.payloads
+    finally:
+        spec.retrieve_column_sidecars_and_blob_commitments = original_retrieve
+        spec.EXECUTION_ENGINE = original_engine
