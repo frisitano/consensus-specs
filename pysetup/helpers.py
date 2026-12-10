@@ -61,14 +61,12 @@ def objects_to_spec(
     shared_types = shared_types or {}
 
     def gen_new_type_definitions(custom_types: dict[str, str]) -> str:
-        return "\n\n\n".join(
-            [
-                f"{key}: TypeAlias = {shared_types[key]}.{key}"
-                if key in shared_types
-                else gen_new_type_definition(key, value)
-                for key, value in custom_types.items()
-            ]
-        )
+        return "\n\n\n".join([
+            f"{key}: TypeAlias = {shared_types[key]}.{key}"
+            if key in shared_types
+            else gen_new_type_definition(key, value)
+            for key, value in custom_types.items()
+        ])
 
     new_type_definitions = gen_new_type_definitions(spec_object.custom_types)
 
@@ -83,7 +81,12 @@ def objects_to_spec(
                 make_function_abstract(protocol_def, key)
 
         protocol = f"class {protocol_name}(Protocol):"
-        for fn_source in protocol_def.functions.values():
+        for fn_name, fn_source in protocol_def.functions.items():
+            if any(
+                f"{protocol_name}.{fn_name}" in builder.deprecate_functions()
+                for builder in builders
+            ):
+                continue
             fn_source = fn_source.replace("self: " + protocol_name, "self")
             protocol += "\n\n" + textwrap.indent(fn_source, "    ")
         return protocol
