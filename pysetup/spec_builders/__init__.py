@@ -9,6 +9,7 @@ from .eip8148 import EIP8148SpecBuilder
 from .eip8198 import EIP8198SpecBuilder
 from .eip8205 import EIP8205SpecBuilder
 from .eip8453 import EIP8453SpecBuilder
+from .eip8479 import EIP8479SpecBuilder
 from .electra import ElectraSpecBuilder
 from .fulu import FuluSpecBuilder
 from .gloas import GloasSpecBuilder
@@ -36,5 +37,6 @@ spec_builders = {
         EIP8205SpecBuilder,
         PQSpecBuilder,
         EIP8453SpecBuilder,
+        EIP8479SpecBuilder,
     )
 }

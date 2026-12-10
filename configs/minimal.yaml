@@ -280,3 +280,7 @@ GAS_LIMIT_SCHEDULE: []
 # Fast Confirmation Rule
 # ---------------------------------------------------------------
 CONFIRMATION_BYZANTINE_THRESHOLD: 25
+
+# Post-quantum PeerDAS experimental fork
+EIP8479_FORK_VERSION: 0xe8479000
+EIP8479_FORK_EPOCH: 18446744073709551615

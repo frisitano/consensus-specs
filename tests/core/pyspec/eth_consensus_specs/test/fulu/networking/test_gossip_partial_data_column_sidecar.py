@@ -5,7 +5,7 @@ from eth_consensus_specs.test.context import (
     spec_configured_state_test,
     spec_state_test,
     with_all_phases_from_to,
-    with_fulu_and_later,
+    with_kzg_peer_das,
 )
 from eth_consensus_specs.test.helpers.blob import (
     build_block_with_blobs,
@@ -263,7 +263,7 @@ def test_gossip_partial_data_column_sidecar__valid_cells_only_with_cached_header
     yield "messages", "meta", messages
 
 
-@with_fulu_and_later
+@with_kzg_peer_das
 @spec_state_test
 def test_gossip_partial_data_column_sidecar__reject_empty(spec, state):
     """A partial sidecar with no header and no cells is rejected as semantically empty."""
@@ -333,7 +333,7 @@ def test_gossip_partial_data_column_sidecar__reject_empty(spec, state):
     yield "messages", "meta", [message]
 
 
-@with_fulu_and_later
+@with_kzg_peer_das
 @spec_state_test
 def test_gossip_partial_data_column_sidecar__reject_cell_count_mismatch(spec, state):
     """A partial sidecar whose cell count does not match the set bits is rejected."""
@@ -406,7 +406,7 @@ def test_gossip_partial_data_column_sidecar__reject_cell_count_mismatch(spec, st
     yield "messages", "meta", [message]
 
 
-@with_fulu_and_later
+@with_kzg_peer_das
 @spec_state_test
 def test_gossip_partial_data_column_sidecar__reject_proof_count_mismatch(spec, state):
     """A partial sidecar whose proof count does not match the set bits is rejected."""
@@ -1656,7 +1656,7 @@ def test_gossip_partial_data_column_sidecar__ignore_cells_with_cached_header_not
     )
 
 
-@with_fulu_and_later
+@with_kzg_peer_das
 @spec_state_test
 def test_gossip_partial_data_column_sidecar__reject_bitmap_length_mismatch(spec, state):
     """A partial sidecar whose bitmap length does not match the commitment count is rejected."""
@@ -1734,7 +1734,7 @@ def test_gossip_partial_data_column_sidecar__reject_bitmap_length_mismatch(spec,
     yield "messages", "meta", [message]
 
 
-@with_fulu_and_later
+@with_kzg_peer_das
 @spec_state_test
 def test_gossip_partial_data_column_sidecar__reject_invalid_kzg_proofs(spec, state):
     """A partial sidecar whose KZG proofs fail verification is rejected."""
@@ -1809,7 +1809,7 @@ def test_gossip_partial_data_column_sidecar__reject_invalid_kzg_proofs(spec, sta
     yield "messages", "meta", [message]
 
 
-@with_fulu_and_later
+@with_kzg_peer_das
 @spec_state_test
 def test_gossip_partial_data_column_sidecar__reject_malformed_kzg_proof(spec, state):
     """A partial sidecar with a malformed KZG proof is rejected."""
@@ -1882,7 +1882,7 @@ def test_gossip_partial_data_column_sidecar__reject_malformed_kzg_proof(spec, st
     yield "messages", "meta", [message]
 
 
-@with_fulu_and_later
+@with_kzg_peer_das
 @spec_state_test
 def test_gossip_partial_data_column_sidecar__reject_malformed_cell(spec, state):
     """A partial sidecar with a non-canonical cell is rejected."""

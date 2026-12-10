@@ -160,6 +160,9 @@ def compute_el_header_block_hash(
         execution_payload_header_rlp.append((Binary(32, 32), block_access_list_hash))
         # slot number
         execution_payload_header_rlp.append((big_endian_int, payload.slot_number))
+    if spec.fork == "eip8479":
+        execution_payload_header_rlp.append((Binary(32, 32), payload.dependency_proof_hash))
+        execution_payload_header_rlp.append((Binary(32, 32), payload.block_deps_hash))
 
     sedes = List([schema for schema, _ in execution_payload_header_rlp])
     values = [value for _, value in execution_payload_header_rlp]
@@ -252,7 +255,8 @@ def build_empty_post_gloas_execution_payload_bid(spec, state):
     assert is_post_gloas(spec)
 
     parent_block_root = spec.hash_tree_root(state.latest_block_header)
-    kzg_list = spec.BlobKZGCommitments()
+    commitments_field = "blob_commitments" if spec.fork == "eip8479" else "blob_kzg_commitments"
+    commitments = spec.BlobCommitments() if spec.fork == "eip8479" else spec.BlobKZGCommitments()
     # Use self-build: builder_index is the same as the beacon proposer index
     builder_index = spec.BUILDER_INDEX_SELF_BUILD
     # Set block_hash to a different value than spec.Hash32(),
@@ -270,7 +274,7 @@ def build_empty_post_gloas_execution_payload_bid(spec, state):
         builder_index=builder_index,
         slot=state.slot,
         value=spec.Gwei(0),
-        blob_kzg_commitments=spec.BlobKZGCommitments(data=kzg_list),
+        **{commitments_field: commitments},
         execution_requests_root=spec.hash_tree_root(spec.ExecutionRequests()),
     )
 
@@ -340,6 +344,10 @@ def build_empty_execution_payload(
         timestamp=timestamp,
         extra_data=spec.ExtraData(),
     )
+
+    if spec.fork == "eip8479":
+        payload.dependency_proof_hash = spec.Hash32(keccak(b""))
+        payload.block_deps_hash = spec.Hash32(keccak(b""))
 
     if parent_payload is not None:
         payload.state_root = parent_payload.state_root  # no changes to the state

@@ -6,7 +6,7 @@ from eth_consensus_specs.test.context import (
     single_phase,
     spec_state_test,
     spec_test,
-    with_fulu_and_later,
+    with_kzg_peer_das,
 )
 from eth_consensus_specs.test.helpers.blob import (
     build_block_with_blobs,
@@ -26,7 +26,7 @@ def chunks(lst, n):
     return [lst[i : i + n] for i in range(0, len(lst), n)]
 
 
-@with_fulu_and_later
+@with_kzg_peer_das
 @spec_test
 @single_phase
 def test_compute_matrix(spec):
@@ -49,7 +49,7 @@ def test_compute_matrix(spec):
         assert blob == bytes(input_blobs[blob_index])
 
 
-@with_fulu_and_later
+@with_kzg_peer_das
 @spec_test
 @single_phase
 def test_recover_matrix(spec):
@@ -83,7 +83,7 @@ def run_is_data_available_peerdas_test(spec, signed_block, blob_data):
     return next(with_blob_data(spec, blob_data, callback))
 
 
-@with_fulu_and_later
+@with_kzg_peer_das
 @spec_state_test
 def test_is_data_available_peerdas(spec, state):
     rng = random.Random(1234)
@@ -99,7 +99,7 @@ def test_is_data_available_peerdas(spec, state):
     assert result is True, "Data should be available for the block with blob data"
 
 
-@with_fulu_and_later
+@with_kzg_peer_das
 @spec_state_test
 def test_get_data_column_sidecars(spec, state):
     rng = random.Random(1234)
@@ -126,7 +126,7 @@ def test_get_data_column_sidecars(spec, state):
     assert DeepDiff(sidecars, sidecars_result) == {}, "Sidecars should match the expected sidecars"
 
 
-@with_fulu_and_later
+@with_kzg_peer_das
 @spec_state_test
 def test_get_data_column_sidecars_no_blobs(spec, state):
     rng = random.Random(1234)
@@ -137,7 +137,7 @@ def test_get_data_column_sidecars_no_blobs(spec, state):
     assert len(sidecars) == 0, "Should return no sidecars for a block without blobs"
 
 
-@with_fulu_and_later
+@with_kzg_peer_das
 @spec_state_test
 def test_get_data_column_sidecars_from_column_sidecar(spec, state):
     rng = random.Random(1234)

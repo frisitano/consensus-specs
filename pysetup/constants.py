@@ -37,3 +37,5 @@ OPTIMIZED_BLS_AGGREGATE_PUBKEYS = """
 def eth_aggregate_pubkeys(pubkeys: Sequence[BLSPubkey]) -> BLSPubkey:
     return bls.AggregatePKs(pubkeys)
 """
+
+EIP8479 = "eip8479"

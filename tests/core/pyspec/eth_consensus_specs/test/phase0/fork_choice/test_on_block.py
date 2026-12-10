@@ -19,6 +19,7 @@ from eth_consensus_specs.test.helpers.block import (
 )
 from eth_consensus_specs.test.helpers.constants import (
     ALTAIR,
+    EIP8479,
     PQ,
 )
 from eth_consensus_specs.test.helpers.execution_payload import (
@@ -1511,7 +1512,7 @@ def test_not_pull_up_current_epoch_block(spec, state):
     yield "steps", test_steps
 
 
-@with_all_phases_from_except(ALTAIR, [PQ])
+@with_all_phases_from_except(ALTAIR, [PQ, EIP8479])
 @spec_state_test
 @with_presets([MINIMAL], reason="too slow")
 def test_pull_up_on_tick(spec, state):
