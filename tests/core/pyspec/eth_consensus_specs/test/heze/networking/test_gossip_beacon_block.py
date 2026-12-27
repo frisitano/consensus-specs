@@ -1,13 +1,14 @@
 from eth_consensus_specs.test.context import (
     spec_state_test,
-    with_heze_and_later,
+    with_all_phases_from_to,
 )
 from eth_consensus_specs.test.gloas.networking.test_gossip_beacon_block import (
     _assert_beacon_block_gossip,
 )
+from eth_consensus_specs.test.helpers.constants import HEZE, IZAR
 
 
-@with_heze_and_later
+@with_all_phases_from_to(HEZE, IZAR)
 @spec_state_test
 def test_gossip_beacon_block__valid_max_parent_validator_pq_registration_requests(spec, state):
     """A block with the maximum number of parent validator PQ registration requests is valid."""
@@ -23,7 +24,7 @@ def test_gossip_beacon_block__valid_max_parent_validator_pq_registration_request
     yield from _assert_beacon_block_gossip(spec, state, mutate, "valid")
 
 
-@with_heze_and_later
+@with_all_phases_from_to(HEZE, IZAR)
 @spec_state_test
 def test_gossip_beacon_block__valid_max_parent_builder_pq_registration_requests(spec, state):
     """A block with the maximum number of parent builder PQ registration requests is valid."""

@@ -1,14 +1,12 @@
 from eth_consensus_specs.test.context import (
     spec_state_test,
-    with_all_phases_from_to,
+    with_gloas_and_later,
     with_presets,
 )
 from eth_consensus_specs.test.helpers.block import (
     build_empty_block_for_next_slot,
 )
 from eth_consensus_specs.test.helpers.constants import (
-    GLOAS,
-    IZAR,
     MINIMAL,
 )
 from eth_consensus_specs.test.helpers.deposits import (
@@ -24,7 +22,7 @@ from eth_consensus_specs.test.helpers.fork_choice import (
     get_genesis_forkchoice_store_and_block,
     tick_and_add_block,
 )
-from eth_consensus_specs.test.helpers.forks import is_post_heze
+from eth_consensus_specs.test.helpers.forks import is_post_heze, is_post_izar
 from eth_consensus_specs.test.helpers.keys import get_deposit_pubkey
 from eth_consensus_specs.test.helpers.state import (
     next_slot,
@@ -32,7 +30,7 @@ from eth_consensus_specs.test.helpers.state import (
 )
 
 
-@with_all_phases_from_to(GLOAS, IZAR)
+@with_gloas_and_later
 @spec_state_test
 @with_presets([MINIMAL], reason="too slow")
 def test_new_validator_deposit_with_multiple_epoch_transitions(spec, state):
@@ -54,9 +52,21 @@ def test_new_validator_deposit_with_multiple_epoch_transitions(spec, state):
     deposit_request = prepare_deposit_request(
         spec, len(state.validators), spec.MIN_ACTIVATION_BALANCE, signed=True
     )
-    execution_requests = spec.ExecutionRequests(
-        deposits=spec.DepositRequests.of(deposit_request),
-    )
+    if is_post_izar(spec):
+        credential_deposit = spec.DepositRequest(
+            pubkey=deposit_request.pubkey[8:],
+            vrf_material=deposit_request.signature[:40],
+            withdrawal_credentials=deposit_request.withdrawal_credentials,
+            sweep_threshold=spec.MIN_ACTIVATION_BALANCE,
+            amount=deposit_request.amount,
+        )
+        execution_requests = spec.ExecutionRequests(
+            deposits=spec.DepositRequests.of(credential_deposit),
+        )
+    else:
+        execution_requests = spec.ExecutionRequests(
+            deposits=spec.DepositRequests.of(deposit_request),
+        )
 
     # Build the deposit block
     deposit_block = build_empty_block_for_next_slot(spec, state)
@@ -84,20 +94,21 @@ def test_new_validator_deposit_with_multiple_epoch_transitions(spec, state):
     # Build the child block that carries parent_execution_requests
     child_block = build_empty_block_for_next_slot(spec, state)
     child_block.body.signed_execution_payload_bid.message.parent_block_hash = deposit_bid.block_hash
-    child_block.body.parent_execution_requests = execution_requests
+    child_block.body.parent_execution_requests = (
+        spec.get_parent_execution_requests(execution_requests)
+        if is_post_izar(spec)
+        else execution_requests
+    )
     signed_child_block = state_transition_and_sign_block(spec, state, child_block)
 
     yield from tick_and_add_block(spec, store, signed_child_block, test_steps)
 
-    # Build the expected pending deposit
-    pending_deposit = spec.PendingDeposit(
-        pubkey=deposit_request.pubkey,
-        withdrawal_credentials=deposit_request.withdrawal_credentials,
-        amount=deposit_request.amount,
-        signature=deposit_request.signature,
-        slot=child_block.slot,
-    )
-    assert list(state.pending_deposits) == [pending_deposit]
+    assert len(state.pending_deposits) == 1
+    pending_deposit = state.pending_deposits[0].copy()
+    assert pending_deposit.pubkey == deposit_request.pubkey
+    assert pending_deposit.amount == deposit_request.amount
+    assert pending_deposit.withdrawal_credentials == deposit_request.withdrawal_credentials
+    assert pending_deposit.slot == child_block.slot
 
     # (2) finalize and process pending deposit on one fork
     slots = 4 * spec.SLOTS_PER_EPOCH - state.slot
@@ -111,7 +122,11 @@ def test_new_validator_deposit_with_multiple_epoch_transitions(spec, state):
     assert post_state.validators[len(post_state.validators) - 1].pubkey == get_deposit_pubkey(
         spec, pending_deposit.pubkey, pending_deposit.withdrawal_credentials
     )
-    assert new_validator.withdrawal_credentials == pending_deposit.withdrawal_credentials
+    if is_post_izar(spec):
+        assert new_validator.execution_address == pending_deposit.withdrawal_credentials[12:]
+        assert new_validator.max_effective_balance == spec.MIN_ACTIVATION_BALANCE
+    else:
+        assert new_validator.withdrawal_credentials == pending_deposit.withdrawal_credentials
 
     # (3) create a conflicting block that triggers deposit processing on another fork
     prev_epoch_ancestor = store.blocks[latest_block.message.parent_root]
@@ -140,6 +155,10 @@ def test_new_validator_deposit_with_multiple_epoch_transitions(spec, state):
     assert post_state.validators[len(post_state.validators) - 1].pubkey == get_deposit_pubkey(
         spec, pending_deposit.pubkey, pending_deposit.withdrawal_credentials
     )
-    assert new_validator.withdrawal_credentials == pending_deposit.withdrawal_credentials
+    if is_post_izar(spec):
+        assert new_validator.execution_address == pending_deposit.withdrawal_credentials[12:]
+        assert new_validator.max_effective_balance == spec.MIN_ACTIVATION_BALANCE
+    else:
+        assert new_validator.withdrawal_credentials == pending_deposit.withdrawal_credentials
 
     yield "steps", test_steps

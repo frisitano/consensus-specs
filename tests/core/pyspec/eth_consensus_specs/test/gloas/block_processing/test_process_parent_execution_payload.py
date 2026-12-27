@@ -13,7 +13,10 @@ from eth_consensus_specs.test.helpers.deposits import (
     make_withdrawal_credentials,
     prepare_deposit_request,
 )
-from eth_consensus_specs.test.helpers.execution_requests import get_non_empty_execution_requests
+from eth_consensus_specs.test.helpers.execution_requests import (
+    carry_parent_execution_requests,
+    get_non_empty_execution_requests,
+)
 from eth_consensus_specs.test.helpers.forks import is_post_izar
 from eth_consensus_specs.test.helpers.keys import (
     get_deposit_pubkey,
@@ -151,7 +154,9 @@ def test_process_parent_execution_payload__empty_parent_requires_empty_requests(
     )
     assert not is_parent_block_full
 
-    block.body.parent_execution_requests = get_non_empty_execution_requests(spec)
+    block.body.parent_execution_requests = carry_parent_execution_requests(
+        spec, get_non_empty_execution_requests(spec)
+    )
 
     spec.process_slots(state, block.slot)
     yield from run_parent_execution_payload_processing(spec, state, block, valid=False)
@@ -285,7 +290,7 @@ def test_process_parent_execution_payload__full_parent_with_execution_requests(s
     deposit_request = requests.deposits[0]
 
     block = build_empty_block_for_next_slot(spec, state)
-    block.body.parent_execution_requests = requests
+    block.body.parent_execution_requests = carry_parent_execution_requests(spec, requests)
     pre_pending_deposits_len = len(state.pending_deposits)
     pre_pending_partial_withdrawals_len = len(state.pending_partial_withdrawals)
     pre_pending_consolidations_len = len(state.pending_consolidations)
@@ -314,7 +319,7 @@ def test_process_parent_execution_payload__full_parent_with_execution_requests(s
         assert post_v.withdrawal_credentials == pre_v.withdrawal_credentials
 
 
-@with_gloas_and_later
+@with_all_phases_from_to(GLOAS, IZAR)
 @spec_state_test
 def test_process_parent_execution_payload__builder_credential_deposits_queued(spec, state):
     """
@@ -359,7 +364,7 @@ def test_process_parent_execution_payload__builder_credential_deposits_queued(sp
     _commit_parent_requests(spec, state, requests)
 
     block = build_empty_block_for_next_slot(spec, state)
-    block.body.parent_execution_requests = requests
+    block.body.parent_execution_requests = carry_parent_execution_requests(spec, requests)
     pre_pending_deposits_len = len(state.pending_deposits)
     pre_builder_count = len(state.builders)
 
@@ -489,7 +494,7 @@ def test_process_parent_execution_payload__older_than_previous_epoch_builder_exi
     spec.process_slots(state, 2 * spec.SLOTS_PER_EPOCH)
     state.finalized_checkpoint.epoch = spec.Epoch(1)
     block = build_empty_block_for_next_slot(spec, state)
-    block.body.parent_execution_requests = requests
+    block.body.parent_execution_requests = carry_parent_execution_requests(spec, requests)
     spec.process_slots(state, block.slot)
 
     assert spec.compute_epoch_at_slot(parent_bid.slot) < spec.get_previous_epoch(state)
@@ -536,7 +541,7 @@ def test_process_parent_execution_payload__older_than_previous_epoch_builder_exi
     spec.process_slots(state, 2 * spec.SLOTS_PER_EPOCH)
     state.finalized_checkpoint.epoch = spec.Epoch(1)
     block = build_empty_block_for_next_slot(spec, state)
-    block.body.parent_execution_requests = requests
+    block.body.parent_execution_requests = carry_parent_execution_requests(spec, requests)
     spec.process_slots(state, block.slot)
 
     assert spec.is_active_builder(state, builder_index)
@@ -593,7 +598,7 @@ def test_process_parent_execution_payload__new_builder_does_not_reuse_topped_up_
     _commit_parent_requests(spec, state, requests)
 
     block = build_empty_block_for_next_slot(spec, state)
-    block.body.parent_execution_requests = requests
+    block.body.parent_execution_requests = carry_parent_execution_requests(spec, requests)
 
     spec.process_slots(state, block.slot)
     yield from run_parent_execution_payload_processing(spec, state, block)
@@ -667,7 +672,7 @@ def test_process_parent_execution_payload__duplicate_new_builder_after_slot_reus
     _commit_parent_requests(spec, state, requests)
 
     block = build_empty_block_for_next_slot(spec, state)
-    block.body.parent_execution_requests = requests
+    block.body.parent_execution_requests = carry_parent_execution_requests(spec, requests)
 
     spec.process_slots(state, block.slot)
     yield from run_parent_execution_payload_processing(spec, state, block)
@@ -714,7 +719,7 @@ def test_process_parent_execution_payload__builder_exit_request(spec, state):
     _commit_parent_requests(spec, state, requests)
 
     block = build_empty_block_for_next_slot(spec, state)
-    block.body.parent_execution_requests = requests
+    block.body.parent_execution_requests = carry_parent_execution_requests(spec, requests)
 
     spec.process_slots(state, block.slot)
     current_epoch = spec.get_current_epoch(state)
@@ -727,7 +732,7 @@ def test_process_parent_execution_payload__builder_exit_request(spec, state):
     assert state.builders[builder_index].withdrawable_epoch == expected_withdrawable
 
 
-@with_gloas_and_later
+@with_all_phases_from_to(GLOAS, IZAR)
 @spec_state_test
 def test_deposit_requests_greater_than_electra_max(spec, state):
     requests = spec.ExecutionRequests(
@@ -738,7 +743,7 @@ def test_deposit_requests_greater_than_electra_max(spec, state):
     _commit_parent_requests(spec, state, requests)
 
     block = build_empty_block_for_next_slot(spec, state)
-    block.body.parent_execution_requests = requests
+    block.body.parent_execution_requests = carry_parent_execution_requests(spec, requests)
 
     spec.process_slots(state, block.slot)
     yield from run_parent_execution_payload_processing(spec, state, block)
@@ -755,7 +760,7 @@ def test_max_withdrawal_requests(spec, state):
     _commit_parent_requests(spec, state, requests)
 
     block = build_empty_block_for_next_slot(spec, state)
-    block.body.parent_execution_requests = requests
+    block.body.parent_execution_requests = carry_parent_execution_requests(spec, requests)
 
     spec.process_slots(state, block.slot)
     yield from run_parent_execution_payload_processing(spec, state, block)
@@ -772,7 +777,7 @@ def test_max_consolidation_requests(spec, state):
     _commit_parent_requests(spec, state, requests)
 
     block = build_empty_block_for_next_slot(spec, state)
-    block.body.parent_execution_requests = requests
+    block.body.parent_execution_requests = carry_parent_execution_requests(spec, requests)
 
     spec.process_slots(state, block.slot)
     yield from run_parent_execution_payload_processing(spec, state, block)
@@ -789,7 +794,7 @@ def test_max_builder_deposit_requests(spec, state):
     _commit_parent_requests(spec, state, requests)
 
     block = build_empty_block_for_next_slot(spec, state)
-    block.body.parent_execution_requests = requests
+    block.body.parent_execution_requests = carry_parent_execution_requests(spec, requests)
 
     spec.process_slots(state, block.slot)
     yield from run_parent_execution_payload_processing(spec, state, block)
@@ -806,7 +811,7 @@ def test_max_builder_exit_requests(spec, state):
     _commit_parent_requests(spec, state, requests)
 
     block = build_empty_block_for_next_slot(spec, state)
-    block.body.parent_execution_requests = requests
+    block.body.parent_execution_requests = carry_parent_execution_requests(spec, requests)
 
     spec.process_slots(state, block.slot)
     yield from run_parent_execution_payload_processing(spec, state, block)

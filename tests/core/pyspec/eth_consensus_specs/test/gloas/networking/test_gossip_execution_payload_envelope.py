@@ -11,6 +11,7 @@ from eth_consensus_specs.test.helpers.execution_payload import (
     compute_el_block_hash_for_envelope,
     sign_execution_payload_envelope,
 )
+from eth_consensus_specs.test.helpers.execution_requests import get_non_empty_execution_requests
 from eth_consensus_specs.test.helpers.fork_choice import (
     get_genesis_forkchoice_store_and_block,
 )
@@ -437,11 +438,8 @@ def test_gossip_execution_payload_envelope__reject_execution_requests_root_misma
 
     store, anchor_block = get_genesis_forkchoice_store_and_block(spec, state)
     signed_anchor = wrap_genesis_block(spec, anchor_block)
-    # Use execution_requests with a non-empty deposits list so its root differs
-    # from the bid's empty execution_requests_root.
-    non_empty_requests = spec.ExecutionRequests(
-        deposits=spec.DepositRequests.of(spec.DepositRequest())
-    )
+    # Use nonempty execution requests so their root differs from the empty bid root.
+    non_empty_requests = get_non_empty_execution_requests(spec)
     block = build_empty_block_for_next_slot(spec, state)
     commit_bid_to_execution_payload(spec, state, block, non_empty_requests)
     signed_block = state_transition_and_sign_block(spec, state, block)

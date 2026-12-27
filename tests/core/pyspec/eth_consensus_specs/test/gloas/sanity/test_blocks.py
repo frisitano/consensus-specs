@@ -29,6 +29,7 @@ from eth_consensus_specs.test.helpers.block import (
 from eth_consensus_specs.test.helpers.bls_to_execution_changes import get_signed_address_change
 from eth_consensus_specs.test.helpers.constants import IZAR
 from eth_consensus_specs.test.helpers.execution_requests import (
+    carry_parent_execution_requests,
     get_non_empty_execution_requests,
 )
 from eth_consensus_specs.test.helpers.forks import is_post_izar
@@ -435,7 +436,9 @@ def test_process_parent_execution_payload__wrong_execution_requests_root(spec, s
     block = build_empty_block_for_next_slot(spec, state)
 
     # Inject a non-empty deposit so the hash diverges from the committed root
-    block.body.parent_execution_requests = get_non_empty_execution_requests(spec)
+    block.body.parent_execution_requests = carry_parent_execution_requests(
+        spec, get_non_empty_execution_requests(spec)
+    )
 
     yield "pre", state
     signed_block = state_transition_and_sign_block(spec, state, block, expect_fail=True)
@@ -903,7 +906,7 @@ def test_voluntary_exit_fails_after_parent_payload_withdrawal_request(spec, stat
     # same validator. The voluntary exit fails the FAR_FUTURE_EPOCH check.
     signed_exits = prepare_signed_exits(spec, state, [validator_index])
     block = build_empty_block_for_next_slot(spec, state)
-    block.body.parent_execution_requests = requests
+    block.body.parent_execution_requests = carry_parent_execution_requests(spec, requests)
     block.body.voluntary_exits = spec.VoluntaryExits(data=signed_exits)
 
     yield "pre", state

@@ -1,6 +1,5 @@
 from eth_consensus_specs.test.context import spec_state_test, with_izar_and_later
 from eth_consensus_specs.test.helpers.deposit_requests import (
-    assert_process_deposit_request,
     run_deposit_request_processing,
 )
 from eth_consensus_specs.test.helpers.deposits import prepare_deposit_request
@@ -19,7 +18,7 @@ def prepare_xmss_deposit_request(spec, key_index, withdrawal_credentials=None, v
         withdrawal_credentials = WITHDRAWAL_CREDENTIALS
     if vrf_root is None:
         vrf_root = get_vrf_root(key_index)
-    return spec.DepositRequest(
+    return spec.heze.DepositRequest(
         pubkey=spec.XMSS_DEPOSIT_PREFIX + xmss_pubkeys[key_index],
         withdrawal_credentials=withdrawal_credentials,
         amount=spec.MIN_ACTIVATION_BALANCE,
@@ -30,12 +29,12 @@ def prepare_xmss_deposit_request(spec, key_index, withdrawal_credentials=None, v
 
 @with_izar_and_later
 @spec_state_test
-def test_xmss_deposit_request(spec, state):
+def test_xmss_deposit_request_is_ignored(spec, state):
     deposit_request = prepare_xmss_deposit_request(spec, len(state.validators))
 
     pre_state = state.copy()
     yield from run_deposit_request_processing(spec, state, deposit_request)
-    assert_process_deposit_request(spec, state, pre_state, deposit_request=deposit_request)
+    assert state == pre_state
 
 
 @with_izar_and_later

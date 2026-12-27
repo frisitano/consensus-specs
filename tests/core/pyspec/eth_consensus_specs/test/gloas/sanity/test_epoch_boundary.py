@@ -11,6 +11,7 @@ from eth_consensus_specs.test.helpers.constants import GLOAS, IZAR, MINIMAL
 from eth_consensus_specs.test.helpers.deposits import (
     prepare_deposit_request,
 )
+from eth_consensus_specs.test.helpers.execution_requests import carry_parent_execution_requests
 from eth_consensus_specs.test.helpers.forks import is_post_izar
 from eth_consensus_specs.test.helpers.gloas.state import get_ptc_size
 from eth_consensus_specs.test.helpers.keys import get_deposit_pubkey
@@ -193,7 +194,9 @@ def _build_child_block_with_parent_requests(spec, state, slot, parent_execution_
     block.body.signed_execution_payload_bid.message.parent_block_hash = (
         state.latest_execution_payload_bid.block_hash
     )
-    block.body.parent_execution_requests = parent_execution_requests
+    block.body.parent_execution_requests = carry_parent_execution_requests(
+        spec, parent_execution_requests
+    )
     return block
 
 

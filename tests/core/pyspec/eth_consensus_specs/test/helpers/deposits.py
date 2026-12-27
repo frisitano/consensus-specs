@@ -266,7 +266,8 @@ def prepare_deposit_request(
     deposit_data = build_deposit_data(
         spec, pubkey, privkey, amount, withdrawal_credentials, signed=signed
     )
-    return spec.DepositRequest(
+    request_type = spec.heze.DepositRequest if is_post_izar(spec) else spec.DepositRequest
+    return request_type(
         pubkey=deposit_data.pubkey,
         withdrawal_credentials=deposit_data.withdrawal_credentials,
         amount=deposit_data.amount,

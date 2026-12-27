@@ -1,7 +1,6 @@
 from eth_consensus_specs.test.context import (
     spec_state_test,
     with_all_phases_from_to,
-    with_heze_and_later,
 )
 from eth_consensus_specs.test.gloas.networking.test_gossip_execution_payload_envelope import (
     _assert_envelope_requests,
@@ -59,7 +58,7 @@ def test_gossip_execution_payload_envelope__valid_pq_registration_requests(spec,
     yield from _assert_envelope_requests(spec, state, requests, "valid")
 
 
-@with_heze_and_later
+@with_all_phases_from_to(HEZE, IZAR)
 @spec_state_test
 def test_gossip_execution_payload_envelope__valid_max_validator_pq_registration_requests(
     spec, state
@@ -74,7 +73,7 @@ def test_gossip_execution_payload_envelope__valid_max_validator_pq_registration_
     yield from _assert_envelope_requests(spec, state, requests, "valid")
 
 
-@with_heze_and_later
+@with_all_phases_from_to(HEZE, IZAR)
 @spec_state_test
 def test_gossip_execution_payload_envelope__valid_max_builder_pq_registration_requests(spec, state):
     """An envelope with the maximum number of builder PQ registration requests is valid."""

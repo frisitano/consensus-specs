@@ -475,7 +475,10 @@ class FCRTest:
             and self.spec.is_payload_verified(self.store, parent_root)
         ):
             parent_envelope = self.store.payloads[parent_root]
-            block.body.parent_execution_requests = parent_envelope.execution_requests
+            requests = parent_envelope.execution_requests
+            if is_post_izar(self.spec):
+                requests = self.spec.get_parent_execution_requests(requests)
+            block.body.parent_execution_requests = requests
 
         # Sign block and add it to the Store
         signed_block = state_transition_and_sign_block(self.spec, parent_state, block)

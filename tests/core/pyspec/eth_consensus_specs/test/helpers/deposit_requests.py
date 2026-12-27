@@ -1,6 +1,6 @@
 import pytest
 
-from eth_consensus_specs.test.helpers.deposits import build_deposit_data
+from eth_consensus_specs.test.helpers.deposits import prepare_deposit_request
 from eth_consensus_specs.test.helpers.forks import is_post_heze
 from eth_consensus_specs.test.helpers.keys import privkeys, pubkeys
 from eth_consensus_specs.test.helpers.state import next_epoch
@@ -79,26 +79,16 @@ def prepare_process_deposit_request(
             spec.BLS_WITHDRAWAL_PREFIX + spec.sha256(effective_pubkey)[1:]
         )
 
-    # Phase 3: Build deposit data and optionally sign
-    deposit_data = build_deposit_data(
+    return prepare_deposit_request(
         spec,
-        effective_pubkey,
-        effective_privkey,
+        index,
         effective_amount,
-        effective_withdrawal_credentials,
+        index=0,
+        pubkey=effective_pubkey,
+        privkey=effective_privkey,
+        withdrawal_credentials=effective_withdrawal_credentials,
         signed=signed,
     )
-
-    # Phase 4: Build deposit request object
-    deposit_request = spec.DepositRequest(
-        pubkey=deposit_data.pubkey,
-        withdrawal_credentials=deposit_data.withdrawal_credentials,
-        amount=deposit_data.amount,
-        signature=deposit_data.signature,
-        index=0,
-    )
-
-    return deposit_request
 
 
 def assert_process_deposit_request(

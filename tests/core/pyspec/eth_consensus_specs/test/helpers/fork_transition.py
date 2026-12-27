@@ -488,9 +488,22 @@ def run_transition_with_operation(
         deposit_request = prepare_deposit_request(
             post_spec, selected_validator_index, amount, signed=True
         )
-        execution_requests = post_spec.ExecutionRequests(
-            deposits=post_spec.DepositRequests(data=[deposit_request])
-        )
+        if is_post_izar(post_spec):
+            execution_requests = post_spec.ExecutionRequests(
+                deposits=post_spec.DepositRequests.of(
+                    post_spec.DepositRequest(
+                        pubkey=deposit_request.pubkey[8:],
+                        vrf_material=deposit_request.signature[:40],
+                        withdrawal_credentials=deposit_request.withdrawal_credentials,
+                        sweep_threshold=post_spec.MAX_EFFECTIVE_BALANCE_IZAR,
+                        amount=amount,
+                    )
+                )
+            )
+        else:
+            execution_requests = post_spec.ExecutionRequests(
+                deposits=post_spec.DepositRequests(data=[deposit_request])
+            )
     elif operation_type == OperationType.WITHDRAWAL_REQUEST:
         selected_validator_index = 0
         if is_post_izar(post_spec):
@@ -604,7 +617,11 @@ def run_transition_with_operation(
             child.body.signed_execution_payload_bid.message.parent_block_hash = (
                 state.latest_execution_payload_bid.block_hash
             )
-            child.body.parent_execution_requests = execution_requests
+            child.body.parent_execution_requests = (
+                post_spec.get_parent_execution_requests(execution_requests)
+                if is_post_izar(post_spec)
+                else execution_requests
+            )
             blocks.append(post_tag(state_transition_and_sign_block(post_spec, state, child)))
         _check_state()
 

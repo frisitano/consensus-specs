@@ -451,7 +451,7 @@ def test_gossip_beacon_block__valid_max_parent_withdrawal_requests(spec, state):
 
     def mutate(spec, block):
         count = spec.MAX_WITHDRAWAL_REQUESTS_PER_PAYLOAD
-        block.body.parent_execution_requests = spec.ExecutionRequests(
+        block.body.parent_execution_requests = type(block.body.parent_execution_requests)(
             withdrawals=spec.WithdrawalRequests(data=([spec.WithdrawalRequest()] * count))
         )
 
@@ -465,7 +465,7 @@ def test_gossip_beacon_block__valid_max_parent_consolidation_requests(spec, stat
 
     def mutate(spec, block):
         count = spec.MAX_CONSOLIDATION_REQUESTS_PER_PAYLOAD
-        block.body.parent_execution_requests = spec.ExecutionRequests(
+        block.body.parent_execution_requests = type(block.body.parent_execution_requests)(
             consolidations=spec.ConsolidationRequests(data=([spec.ConsolidationRequest()] * count))
         )
 
@@ -479,7 +479,7 @@ def test_gossip_beacon_block__valid_max_parent_builder_deposit_requests(spec, st
 
     def mutate(spec, block):
         count = spec.MAX_BUILDER_DEPOSIT_REQUESTS_PER_PAYLOAD
-        block.body.parent_execution_requests = spec.ExecutionRequests(
+        block.body.parent_execution_requests = type(block.body.parent_execution_requests)(
             builder_deposits=spec.BuilderDepositRequests(
                 data=([spec.BuilderDepositRequest()] * count)
             )
@@ -495,7 +495,7 @@ def test_gossip_beacon_block__valid_max_parent_builder_exit_requests(spec, state
 
     def mutate(spec, block):
         count = spec.MAX_BUILDER_EXIT_REQUESTS_PER_PAYLOAD
-        block.body.parent_execution_requests = spec.ExecutionRequests(
+        block.body.parent_execution_requests = type(block.body.parent_execution_requests)(
             builder_exits=spec.BuilderExitRequests(data=([spec.BuilderExitRequest()] * count))
         )
 

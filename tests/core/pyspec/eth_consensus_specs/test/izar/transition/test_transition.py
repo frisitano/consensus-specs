@@ -64,10 +64,6 @@ def _prepare_pre_fork_deposit_requests(spec, state):
     )
 
 
-def _to_post_fork_deposit_requests(post_spec, deposits):
-    return post_spec.ssz_deserialize(post_spec.DepositRequests, post_spec.ssz_serialize(deposits))
-
-
 def _build_block_on_full_parent(post_spec, state, requests):
     block = build_empty_block(post_spec, state, slot=state.slot)
     block.body.signed_execution_payload_bid.message.parent_block_hash = (
@@ -96,9 +92,7 @@ def test_transition_full_last_pre_fork_payload(
     blocks, state = _transition_to_izar_after_full_payload(
         spec, post_spec, state, fork_epoch, pre_tag, spec.ExecutionRequests(deposits=deposits)
     )
-    requests = post_spec.ExecutionRequests(
-        deposits=_to_post_fork_deposit_requests(post_spec, deposits)
-    )
+    requests = post_spec.ParentExecutionRequests(deposits=deposits)
     assert (
         post_spec.hash_tree_root(requests)
         != state.latest_execution_payload_bid.execution_requests_root
@@ -111,7 +105,7 @@ def test_transition_full_last_pre_fork_payload(
     blocks.append(post_tag(sign_block(post_spec, state, block)))
 
     assert state.latest_block_hash == post_spec.Hash32(b"\x42" * 32)
-    # Its deposit request names a BLS public key, so it is ignored
+    # The historical deposit list is ignored regardless of key form.
     assert len(state.pending_deposits) == pre_pending_deposits_len
 
     yield "blocks", blocks
@@ -123,10 +117,8 @@ def test_transition_full_last_pre_fork_payload_with_pq_key_change(
     state, fork_epoch, spec, post_spec, pre_tag, post_tag
 ):
     """
-    Test that the first Izar block processes the PQ registration requests of the
-    full payload of the last Heze block under Izar rules, so a request that would
-    change the key of a validator registered in the state that the upgrade
-    starts from is ignored.
+    The first Izar block verifies both PQ lists of a full Heze parent
+    across skipped slots. Neither list can change upgraded identities.
     """
     post_spec, _ = spec_with_config_overrides(
         get_copy_of_spec(post_spec), {"IZAR_FORK_EPOCH": fork_epoch}
@@ -139,6 +131,9 @@ def test_transition_full_last_pre_fork_payload_with_pq_key_change(
     yield "pre", state
 
     deposits = _prepare_pre_fork_deposit_requests(spec, state)
+    xmss_deposit = deposits[0].copy()
+    xmss_deposit.pubkey = post_spec.XMSS_DEPOSIT_PREFIX + xmss_pubkeys[len(state.validators)]
+    deposits.append(xmss_deposit)
     new_pubkey = xmss_pubkeys[len(state.validators)]
     registrations = spec.ValidatorPQRegistrationRequests(
         data=[
@@ -149,26 +144,44 @@ def test_transition_full_last_pre_fork_payload_with_pq_key_change(
             )
         ]
     )
+    builder_registrations = spec.BuilderPQRegistrationRequests.of(
+        spec.BuilderPQRegistrationRequest(source_address=ADDRESS, pq_data=b"\x44" * 40)
+    )
     pre_fork_requests = spec.ExecutionRequests(
-        deposits=deposits, validator_pq_registrations=registrations
+        deposits=deposits,
+        validator_pq_registrations=registrations,
+        builder_pq_registrations=builder_registrations,
     )
     blocks, state = _transition_to_izar_after_full_payload(
         spec, post_spec, state, fork_epoch, pre_tag, pre_fork_requests
     )
     assert state.validators[validator_index].pubkey == (xmss_pubkeys[validator_index])
-    requests = post_spec.ExecutionRequests(
-        deposits=_to_post_fork_deposit_requests(post_spec, deposits),
+    requests = post_spec.ParentExecutionRequests(
+        deposits=deposits,
         validator_pq_registrations=registrations,
+        builder_pq_registrations=builder_registrations,
     )
 
+    # Skip the fork slot and the next slot. The commitment still uses the actual Heze bid slot.
+    post_spec.process_slots(state, state.slot + 2)
     block = _build_block_on_full_parent(post_spec, state, requests)
+    for field in ("deposits", "validator_pq_registrations", "builder_pq_registrations"):
+        invalid_block = block.copy()
+        invalid_requests = invalid_block.body.parent_execution_requests
+        setattr(invalid_requests, field, type(getattr(invalid_requests, field))())
+        expect_assertion_error(
+            lambda invalid_block=invalid_block: post_spec.process_parent_execution_payload(
+                state.copy(), invalid_block
+            )
+        )
+
     pre_pending_deposits_len = len(state.pending_deposits)
     post_spec.process_block(state, block)
     block.state_root = state.hash_tree_root()
     blocks.append(post_tag(sign_block(post_spec, state, block)))
 
     assert state.latest_block_hash == post_spec.Hash32(b"\x42" * 32)
-    # Its deposit request names a BLS public key, so it is ignored
+    # The historical deposit list is ignored regardless of key form.
     assert len(state.pending_deposits) == pre_pending_deposits_len
     assert state.validators[validator_index].pubkey == (xmss_pubkeys[validator_index])
     assert state.validators[validator_index].vrf_root != b"\x33" * 40
@@ -195,8 +208,8 @@ def test_transition_full_last_pre_fork_payload_with_voluntary_exit(
     blocks, state = _transition_to_izar_after_full_payload(
         spec, post_spec, state, fork_epoch, pre_tag, spec.ExecutionRequests(deposits=deposits)
     )
-    requests = post_spec.ExecutionRequests(
-        deposits=_to_post_fork_deposit_requests(post_spec, deposits),
+    requests = post_spec.ParentExecutionRequests(
+        deposits=deposits,
         voluntary_exits=post_spec.VoluntaryExitRequests(
             data=[post_spec.VoluntaryExitRequest(pubkey=xmss_pubkeys[0])]
         ),
@@ -300,7 +313,9 @@ def test_transition_full_last_pre_fork_payload_registration_ignored(
     assert state.validators[validator_index].pubkey == legacy_pubkey
 
     block = _build_block_on_full_parent(
-        post_spec, state, post_spec.ExecutionRequests(validator_pq_registrations=registrations)
+        post_spec,
+        state,
+        post_spec.ParentExecutionRequests(validator_pq_registrations=registrations),
     )
     post_spec.process_block(state, block)
     block.state_root = state.hash_tree_root()
