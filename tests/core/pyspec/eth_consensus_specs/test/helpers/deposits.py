@@ -364,7 +364,7 @@ def pending_validator_request(spec, request, slot=None):
         slot = spec.GENESIS_SLOT
     selector = 1 if isinstance(request, spec.PendingValidatorDeposit) else 2
     return spec.PendingValidatorRequest(
-        slot=slot, request=spec.ValidatorFundingRequest(selector=selector, data=request)
+        slot=slot, request=spec.ValidatorRequest(selector=selector, data=request)
     )
 
 

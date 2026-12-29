@@ -63,7 +63,7 @@
     - [`LegacyBuilderDepositRequest`](#legacybuilderdepositrequest)
     - [`PendingValidatorDeposit`](#pendingvalidatordeposit)
     - [`PendingValidatorTopUp`](#pendingvalidatortopup)
-    - [`ValidatorFundingRequest`](#validatorfundingrequest)
+    - [`ValidatorRequest`](#validatorrequest)
     - [`PendingValidatorRequest`](#pendingvalidatorrequest)
     - [`ValidatorDepositRequest`](#validatordepositrequest)
     - [`ValidatorTopUpRequest`](#validatortopuprequest)
@@ -1291,7 +1291,7 @@ class PendingValidatorTopUp(ProgressiveContainer):
     amount: Gwei
 ```
 
-#### `ValidatorFundingRequest`
+#### `ValidatorRequest`
 
 *[New in Izar:EIP8394]*
 
@@ -1300,7 +1300,7 @@ place the public key and amount in the same tree positions. The execution
 request type bytes and wire records are unchanged.
 
 ```python
-class ValidatorFundingRequest(CompatibleUnion):
+class ValidatorRequest(CompatibleUnion):
     OPTIONS = {1: PendingValidatorDeposit, 2: PendingValidatorTopUp}
 
     data: PendingValidatorDeposit | PendingValidatorTopUp
@@ -1313,7 +1313,7 @@ class ValidatorFundingRequest(CompatibleUnion):
 ```python
 class PendingValidatorRequest(Container):
     slot: Slot
-    request: ValidatorFundingRequest
+    request: ValidatorRequest
 ```
 
 #### `ValidatorDepositRequest`
@@ -2673,7 +2673,7 @@ def process_pending_deposits(state: BeaconState) -> None:
             deposits_to_postpone.append(
                 PendingValidatorRequest(
                     slot=deposit.slot,
-                    request=ValidatorFundingRequest(
+                    request=ValidatorRequest(
                         selector=2,
                         data=PendingValidatorTopUp(pubkey=pubkey, amount=deposit.amount),
                     ),
@@ -2742,7 +2742,7 @@ def process_pending_deposits(state: BeaconState) -> None:
 +            deposits_to_postpone.append(
 +                PendingValidatorRequest(
 +                    slot=deposit.slot,
-+                    request=ValidatorFundingRequest(
++                    request=ValidatorRequest(
 +                        selector=2,
 +                        data=PendingValidatorTopUp(pubkey=pubkey, amount=deposit.amount),
 +                    ),
@@ -3744,7 +3744,7 @@ def process_validator_deposit_request(state: BeaconState, request: ValidatorDepo
     state.pending_validator_requests.append(
         PendingValidatorRequest(
             slot=state.slot,
-            request=ValidatorFundingRequest(
+            request=ValidatorRequest(
                 selector=1,
                 data=PendingValidatorDeposit(
                     pubkey=request.pubkey,
@@ -3767,7 +3767,7 @@ def process_validator_top_up_request(state: BeaconState, request: ValidatorTopUp
     state.pending_validator_requests.append(
         PendingValidatorRequest(
             slot=state.slot,
-            request=ValidatorFundingRequest(
+            request=ValidatorRequest(
                 selector=2,
                 data=PendingValidatorTopUp(pubkey=request.pubkey, amount=request.amount),
             ),
