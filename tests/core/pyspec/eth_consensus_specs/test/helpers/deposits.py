@@ -341,17 +341,14 @@ def prepare_builder_deposit_request(
 
 def get_pending_deposit_queue(spec, state):
     if is_post_izar(spec):
-        return state.pending_validator_deposits
+        return state.pending_validator_requests
     return state.pending_deposits
 
 
 def pending_validator_top_up(spec, validator, amount):
     if is_post_izar(spec):
-        return spec.PendingValidatorDeposit(
-            pubkey=validator.pubkey,
-            amount=amount,
-            is_top_up=True,
-            slot=spec.GENESIS_SLOT,
+        return pending_validator_request(
+            spec, spec.PendingValidatorTopUp(pubkey=validator.pubkey, amount=amount)
         )
     return spec.PendingDeposit(
         pubkey=validator.pubkey,
@@ -360,6 +357,21 @@ def pending_validator_top_up(spec, validator, amount):
         signature=get_placeholder_deposit_signature(spec),
         slot=spec.GENESIS_SLOT,
     )
+
+
+def pending_validator_request(spec, request, slot=None):
+    if slot is None:
+        slot = spec.GENESIS_SLOT
+    selector = 1 if isinstance(request, spec.PendingValidatorDeposit) else 2
+    return spec.PendingValidatorRequest(
+        slot=slot, request=spec.ValidatorFundingRequest(selector=selector, data=request)
+    )
+
+
+def pending_deposit_amount(spec, pending):
+    if is_post_izar(spec):
+        return pending.request.data.amount
+    return pending.amount
 
 
 def prepare_pending_deposit(
@@ -396,14 +408,17 @@ def prepare_pending_deposit(
         slot = spec.GENESIS_SLOT
 
     if is_post_izar(spec):
-        return spec.PendingValidatorDeposit(
-            pubkey=bls_pubkey_to_xmss_pubkey.get(pubkey, pubkey),
-            vrf_root=get_vrf_root(validator_index),
-            execution_address=withdrawal_credentials[12:],
-            max_effective_balance=int.from_bytes(withdrawal_credentials[1:3], "little")
-            * spec.EFFECTIVE_BALANCE_INCREMENT,
-            amount=amount,
-            slot=slot,
+        return pending_validator_request(
+            spec,
+            spec.PendingValidatorDeposit(
+                pubkey=bls_pubkey_to_xmss_pubkey.get(pubkey, pubkey),
+                vrf_root=get_vrf_root(validator_index),
+                execution_address=withdrawal_credentials[12:],
+                max_effective_balance=int.from_bytes(withdrawal_credentials[1:3], "little")
+                * spec.EFFECTIVE_BALANCE_INCREMENT,
+                amount=amount,
+            ),
+            slot,
         )
 
     deposit_data = build_deposit_data(
@@ -592,11 +607,10 @@ def run_pending_deposit_applying(spec, state, pending_deposit, validator_index, 
     if not is_post_heze(spec):
         state.deposit_requests_start_index = state.eth1_deposit_index
 
+    amount = pending_deposit_amount(spec, pending_deposit)
     # ensure there is enough churn to apply the deposit
-    if pending_deposit.amount > get_activation_churn_limit(spec, state):
-        state.deposit_balance_to_consume = pending_deposit.amount - get_activation_churn_limit(
-            spec, state
-        )
+    if amount > get_activation_churn_limit(spec, state):
+        state.deposit_balance_to_consume = amount - get_activation_churn_limit(spec, state)
 
     # append pending deposit
     get_pending_deposit_queue(spec, state).append(pending_deposit)
@@ -628,10 +642,10 @@ def run_pending_deposit_applying(spec, state, pending_deposit, validator_index, 
             max_effective_balace = get_max_effective_balance(
                 spec, state.validators[validator_index]
             )
-            effective_balance = min(max_effective_balace, pending_deposit.amount)
+            effective_balance = min(max_effective_balace, amount)
             effective_balance -= effective_balance % spec.EFFECTIVE_BALANCE_INCREMENT
             assert state.validators[validator_index].effective_balance == effective_balance
-        assert get_balance(spec, state, validator_index) == pre_balance + pending_deposit.amount
+        assert get_balance(spec, state, validator_index) == pre_balance + amount
     else:
         assert len(state.validators) == pre_validator_count
         assert len(state.balances) == pre_validator_count

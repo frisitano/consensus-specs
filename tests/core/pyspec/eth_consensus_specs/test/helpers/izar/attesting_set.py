@@ -1,3 +1,4 @@
+from eth_consensus_specs.test.helpers.deposits import pending_validator_request
 from eth_consensus_specs.test.helpers.keys import get_vrf_root, pubkeys, xmss_pubkeys
 from eth_consensus_specs.test.helpers.state import advance_past_shard_committee_period  # noqa: F401
 
@@ -141,11 +142,13 @@ def set_previous_participation(spec, state, participants):
 
 def prepare_xmss_deposit(spec, key_index, eth):
     """Build a native Izar pending deposit for the given test key."""
-    return spec.PendingValidatorDeposit(
-        pubkey=xmss_pubkeys[key_index],
-        vrf_root=get_vrf_root(key_index),
-        execution_address=ADDRESS,
-        max_effective_balance=spec.MAX_EFFECTIVE_BALANCE_IZAR,
-        amount=eth * spec.EFFECTIVE_BALANCE_INCREMENT,
-        slot=spec.GENESIS_SLOT,
+    return pending_validator_request(
+        spec,
+        spec.PendingValidatorDeposit(
+            pubkey=xmss_pubkeys[key_index],
+            vrf_root=get_vrf_root(key_index),
+            execution_address=ADDRESS,
+            max_effective_balance=spec.MAX_EFFECTIVE_BALANCE_IZAR,
+            amount=eth * spec.EFFECTIVE_BALANCE_INCREMENT,
+        ),
     )

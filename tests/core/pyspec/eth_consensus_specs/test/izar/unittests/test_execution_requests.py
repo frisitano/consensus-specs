@@ -94,9 +94,9 @@ def test_xmss_deposit_max_effective_balance(spec):
     ):
         request = spec.ValidatorDepositRequest(max_effective_balance=requested)
         spec.process_validator_deposit_request(state, request)
-        pending = state.pending_validator_deposits[-1]
-        assert pending.max_effective_balance == requested
-        validator = spec.get_validator_from_deposit(pending)
+        pending = state.pending_validator_requests[-1]
+        assert pending.request.data.max_effective_balance == requested
+        validator = spec.get_validator_from_deposit(pending.request.data)
         assert validator.max_effective_balance == expected
 
 
@@ -108,9 +108,31 @@ def test_unknown_top_ups_do_not_create_records(spec):
     spec.process_validator_top_up_request(
         state, spec.ValidatorTopUpRequest(amount=spec.MIN_DEPOSIT_AMOUNT)
     )
-    spec.apply_pending_validator_deposit(state, state.pending_validator_deposits[0])
+    spec.apply_pending_validator_request(state, state.pending_validator_requests[0])
     spec.process_builder_top_up_request(
         state, spec.BuilderTopUpRequest(amount=spec.MIN_DEPOSIT_AMOUNT)
     )
     assert len(state.validators) == 0
     assert len(state.builders) == 0
+
+
+@with_izar_and_later
+@spec_test
+@single_phase
+def test_pending_validator_requests_ssz_round_trip(spec):
+    state = spec.BeaconState(slot=spec.Slot(42))
+    key = b"\x11" * 40
+    amount = 32_000_000_000
+    deposit = spec.ValidatorDepositRequest(pubkey=key, amount=amount)
+    top_up = spec.ValidatorTopUpRequest(pubkey=key, amount=amount)
+    wire = [b"\x07" + spec.ssz_serialize(deposit), b"\x09" + spec.ssz_serialize(top_up)]
+    decoded = spec.get_execution_requests(wire)
+    spec.process_validator_deposit_request(state, decoded.validator_deposits[0])
+    spec.process_validator_top_up_request(state, decoded.validator_top_ups[0])
+
+    queue = state.pending_validator_requests
+    assert spec.ssz_deserialize(spec.PendingValidatorRequests, spec.ssz_serialize(queue)) == queue
+    for pending, tag, record in zip(queue, (b"\x01", b"\x02"), wire, strict=True):
+        assert pending.slot == state.slot
+        assert spec.ssz_serialize(pending.request) == tag + record[1:]
+    assert spec.get_execution_requests_list(decoded) == wire

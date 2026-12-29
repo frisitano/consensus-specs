@@ -67,7 +67,7 @@ Sub-transitions:
 - `effective_balance_updates` (>=Electra)
 - `pending_consolidations` (>=Electra)
 - `pending_deposits` (>=Electra)
-- `pending_validator_deposits` (>=Izar)
+- `pending_validator_requests` (>=Izar)
 
 The resulting state should match the expected `post` state.
 

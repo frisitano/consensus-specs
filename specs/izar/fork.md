@@ -628,7 +628,7 @@ def upgrade_to_izar(pre: heze.BeaconState) -> BeaconState:
         # [New in Izar:EIP8558]
         core_entry_balance=Gwei(0),
         # [New in Izar:EIP8394]
-        pending_validator_deposits=PendingValidatorDeposits(),
+        pending_validator_requests=PendingValidatorRequests(),
     )
 
     process_consolidations(pre, post)

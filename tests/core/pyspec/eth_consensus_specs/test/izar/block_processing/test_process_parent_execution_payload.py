@@ -106,12 +106,12 @@ def test_parent_payload_legacy_deposits_ignored(spec, state):
         legacy_builder_deposits=spec.LegacyBuilderDepositRequests.of(legacy_builder),
     )
     pre_pending_deposits = state.pending_deposits.copy()
-    pre_pending_validator_deposits = state.pending_validator_deposits.copy()
+    pre_pending_validator_requests = state.pending_validator_requests.copy()
 
     yield from run_parent_execution_payload_processing(spec, state, requests)
 
     assert state.pending_deposits == pre_pending_deposits
-    assert state.pending_validator_deposits == pre_pending_validator_deposits
+    assert state.pending_validator_requests == pre_pending_validator_requests
     assert state.builders[0] == builder
 
 
@@ -213,7 +213,7 @@ def test_pre_fork_parent_requests(spec, state):
         ),
     )
     pre_pending_deposits = state.pending_deposits.copy()
-    pre_pending_validator_deposits = state.pending_validator_deposits.copy()
+    pre_pending_validator_requests = state.pending_validator_requests.copy()
 
     committed_requests = spec.heze.ExecutionRequests(
         builder_deposits=spec.ssz_deserialize(
@@ -233,7 +233,7 @@ def test_pre_fork_parent_requests(spec, state):
 
     assert state.builders == builders
     assert state.pending_deposits == pre_pending_deposits
-    assert state.pending_validator_deposits == pre_pending_validator_deposits
+    assert state.pending_validator_requests == pre_pending_validator_requests
     assert state.validators[validator_index].pubkey != b"\x33" * 40
 
 
@@ -271,22 +271,22 @@ def test_parent_payload_xmss_deposits(spec, state):
         validator_deposits=spec.ValidatorDepositRequests.of(validator),
         builder_deposits=spec.BuilderDepositRequests.of(builder),
     )
-    pending_count = len(state.pending_validator_deposits)
+    pending_count = len(state.pending_validator_requests)
     yield from run_parent_execution_payload_processing(spec, state, requests)
 
-    assert len(state.pending_validator_deposits) == pending_count + 1
-    pending = state.pending_validator_deposits[-1]
+    assert len(state.pending_validator_requests) == pending_count + 1
+    pending = state.pending_validator_requests[-1]
     assert pending.slot == state.slot
-    assert pending.pubkey == validator.pubkey
-    assert pending.vrf_root == validator.vrf_root
-    assert pending.execution_address == validator.execution_address
-    assert pending.max_effective_balance == validator.max_effective_balance
-    assert pending.amount == validator.amount
-    assert not pending.is_top_up
+    assert pending.request.data.pubkey == validator.pubkey
+    assert pending.request.data.vrf_root == validator.vrf_root
+    assert pending.request.data.execution_address == validator.execution_address
+    assert pending.request.data.max_effective_balance == validator.max_effective_balance
+    assert pending.request.data.amount == validator.amount
+    assert pending.request.selector == 1
     assert len(state.pending_deposits) == 0
     # Check the queue representation through the same path used at epoch processing.
     copy = state.copy()
-    spec.apply_pending_validator_deposit(copy, pending)
+    spec.apply_pending_validator_request(copy, pending)
     created = next(v for v in copy.validators if v.pubkey == validator.pubkey)
     assert created.vrf_root == validator.vrf_root
     assert created.execution_address == validator.execution_address
@@ -318,9 +318,9 @@ def test_parent_payload_xmss_top_ups_preserve_registration(spec, state):
     assert state.builders[0].balance == builder.balance + amount
     assert state.builders[0].execution_address == builder.execution_address
     assert state.balances[0] == balance
-    pending = state.pending_validator_deposits[-1]
-    assert pending.is_top_up
+    pending = state.pending_validator_requests[-1]
+    assert pending.request.selector == 2
     copy = state.copy()
-    spec.apply_pending_validator_deposit(copy, pending)
+    spec.apply_pending_validator_request(copy, pending)
     assert copy.balances[0] == balance + amount
     assert copy.validators[0] == validator

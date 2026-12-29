@@ -236,7 +236,7 @@ class MarkdownToSpec:
             ):
                 return
         else:
-            assert parent_class is None or parent_class == "Container"
+            assert parent_class in (None, "Container", "CompatibleUnion")
         self.spec["ssz_objects"][class_name] = source
 
     def _process_table(self, table: Table) -> None:

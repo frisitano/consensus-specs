@@ -106,7 +106,7 @@ def test_transition_full_last_pre_fork_payload(
 
     block = _build_block_on_full_parent(post_spec, state, requests)
     pre_pending_deposits = state.pending_deposits.copy()
-    pre_pending_validator_deposits = state.pending_validator_deposits.copy()
+    pre_pending_validator_requests = state.pending_validator_requests.copy()
     post_spec.process_block(state, block)
     block.state_root = state.hash_tree_root()
     blocks.append(post_tag(sign_block(post_spec, state, block)))
@@ -114,7 +114,7 @@ def test_transition_full_last_pre_fork_payload(
     assert state.latest_block_hash == post_spec.Hash32(b"\x42" * 32)
     # Its deposit request names a BLS public key, so it is ignored
     assert state.pending_deposits == pre_pending_deposits
-    assert state.pending_validator_deposits == pre_pending_validator_deposits
+    assert state.pending_validator_requests == pre_pending_validator_requests
 
     yield "blocks", blocks
     yield "post", state
@@ -165,7 +165,7 @@ def test_transition_full_last_pre_fork_payload_with_pq_key_change(
 
     block = _build_block_on_full_parent(post_spec, state, requests)
     pre_pending_deposits = state.pending_deposits.copy()
-    pre_pending_validator_deposits = state.pending_validator_deposits.copy()
+    pre_pending_validator_requests = state.pending_validator_requests.copy()
     post_spec.process_block(state, block)
     block.state_root = state.hash_tree_root()
     blocks.append(post_tag(sign_block(post_spec, state, block)))
@@ -173,7 +173,7 @@ def test_transition_full_last_pre_fork_payload_with_pq_key_change(
     assert state.latest_block_hash == post_spec.Hash32(b"\x42" * 32)
     # Its deposit request names a BLS public key, so it is ignored
     assert state.pending_deposits == pre_pending_deposits
-    assert state.pending_validator_deposits == pre_pending_validator_deposits
+    assert state.pending_validator_requests == pre_pending_validator_requests
     assert state.validators[validator_index].pubkey == (xmss_pubkeys[validator_index])
     assert state.validators[validator_index].vrf_root != b"\x33" * 40
 

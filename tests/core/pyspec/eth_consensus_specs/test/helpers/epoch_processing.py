@@ -7,7 +7,7 @@ from eth_consensus_specs.test.helpers.forks import (
 
 def get_deposit_process_name(spec, state):
     if is_post_izar(spec) and not state.pending_deposits:
-        return "process_pending_validator_deposits"
+        return "process_pending_validator_requests"
     return "process_pending_deposits"
 
 
@@ -16,7 +16,7 @@ def get_process_calls(spec, state, process_name):
     # step when resuming after it, even if it emptied the legacy queue.
     deposit_step = (
         process_name
-        if process_name in ("process_pending_deposits", "process_pending_validator_deposits")
+        if process_name in ("process_pending_deposits", "process_pending_validator_requests")
         else get_deposit_process_name(spec, state)
     )
     # unrecognized processing functions will be ignored.
@@ -103,9 +103,9 @@ def run_epoch_processing_from(spec, state, process_name: str):
 
 
 def run_epoch_processing_step(spec, state, process_name: str):
-    if process_name == "process_pending_validator_deposits":
+    if process_name == "process_pending_validator_requests":
         # Inherited cross-fork tests may exercise a different handler on Izar.
-        yield "handler_name", "meta", "pending_validator_deposits"
+        yield "handler_name", "meta", "pending_validator_requests"
     yield "pre", state
     getattr(spec, process_name)(state)
     yield "post", state

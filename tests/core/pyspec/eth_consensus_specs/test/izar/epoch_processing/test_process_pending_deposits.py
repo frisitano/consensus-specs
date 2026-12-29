@@ -5,7 +5,10 @@ from eth_consensus_specs.test.context import (
     with_izar_and_later,
 )
 from eth_consensus_specs.test.helpers.constants import GLOAS, HEZE, IZAR
-from eth_consensus_specs.test.helpers.deposits import prepare_pending_deposit
+from eth_consensus_specs.test.helpers.deposits import (
+    pending_validator_request,
+    prepare_pending_deposit,
+)
 from eth_consensus_specs.test.helpers.epoch_processing import (
     get_deposit_process_name,
     run_epoch_processing_with,
@@ -171,14 +174,14 @@ def test_new_validator_deposit_consumes_churn(spec, state):
     deposit = prepare_pending_deposit(
         spec, pre_validator_count, churn + spec.EFFECTIVE_BALANCE_INCREMENT, signed=True
     )
-    state.pending_validator_deposits.append(deposit)
+    state.pending_validator_requests.append(deposit)
     state.deposit_balance_to_consume = 0
 
     yield from run_process_pending_deposits(spec, state)
 
     assert len(state.validators) == pre_validator_count
-    assert len(state.pending_validator_deposits) == 1
-    assert state.pending_validator_deposits[0] == deposit
+    assert len(state.pending_validator_requests) == 1
+    assert state.pending_validator_requests[0] == deposit
     assert state.deposit_balance_to_consume == churn
 
 
@@ -190,14 +193,14 @@ def test_top_up_deposit_names_xmss_pubkey(spec, state):
     pre_balance = state.balances[validator_index]
     amount = spec.EFFECTIVE_BALANCE_INCREMENT
     deposit = prepare_pending_deposit(spec, validator_index, amount)
-    assert deposit.pubkey == state.validators[validator_index].pubkey
-    state.pending_validator_deposits.append(deposit)
+    assert deposit.request.data.pubkey == state.validators[validator_index].pubkey
+    state.pending_validator_requests.append(deposit)
 
     yield from run_process_pending_deposits(spec, state)
 
     assert len(state.validators) == pre_validator_count
     assert state.balances[validator_index] == pre_balance + amount
-    assert len(state.pending_validator_deposits) == 0
+    assert len(state.pending_validator_requests) == 0
 
 
 @with_izar_and_later
@@ -215,13 +218,13 @@ def test_top_up_exited_validator_postponed(spec, state):
     )
     pre_balance = state.balances[validator_index]
     deposit = prepare_pending_deposit(spec, validator_index, spec.EFFECTIVE_BALANCE_INCREMENT)
-    state.pending_validator_deposits.append(deposit)
+    state.pending_validator_requests.append(deposit)
 
     yield from run_process_pending_deposits(spec, state)
 
     assert state.balances[validator_index] == pre_balance
-    assert len(state.pending_validator_deposits) == 1
-    assert state.pending_validator_deposits[0] == deposit
+    assert len(state.pending_validator_requests) == 1
+    assert state.pending_validator_requests[0] == deposit
 
 
 @with_izar_and_later
@@ -238,13 +241,13 @@ def test_top_up_withdrawable_validator_applied_without_churn(spec, state):
     pre_balance = state.balances[validator_index]
     churn = spec.get_activation_churn_limit(state)
     amount = churn + spec.EFFECTIVE_BALANCE_INCREMENT
-    state.pending_validator_deposits.append(prepare_pending_deposit(spec, validator_index, amount))
+    state.pending_validator_requests.append(prepare_pending_deposit(spec, validator_index, amount))
     state.deposit_balance_to_consume = 0
 
     yield from run_process_pending_deposits(spec, state)
 
     assert state.balances[validator_index] == pre_balance + amount
-    assert len(state.pending_validator_deposits) == 0
+    assert len(state.pending_validator_requests) == 0
     assert state.deposit_balance_to_consume == 0
 
 
@@ -269,12 +272,13 @@ def test_repeat_deposit_to_new_legacy_validator_is_postponed(spec, state):
     assert state.balances[index] == amount
     assert state.validators[index].exit_epoch == spec.get_current_epoch(state)
     assert len(state.pending_deposits) == 0
-    assert list(state.pending_validator_deposits) == [
-        spec.PendingValidatorDeposit(
-            pubkey=state.validators[index].pubkey,
-            amount=deposit.amount,
-            is_top_up=True,
-            slot=deposit.slot,
+    assert list(state.pending_validator_requests) == [
+        pending_validator_request(
+            spec,
+            spec.PendingValidatorTopUp(
+                pubkey=state.validators[index].pubkey, amount=deposit.amount
+            ),
+            deposit.slot,
         )
     ]
 
@@ -320,7 +324,7 @@ def test_xmss_deposit_creates_entrant(spec, state):
     """
     setup_replacement(spec, state)
     index = len(state.validators)
-    state.pending_validator_deposits.append(prepare_xmss_deposit(spec, index, 64))
+    state.pending_validator_requests.append(prepare_xmss_deposit(spec, index, 64))
     pre_earliest = state.earliest_consolidation_epoch
 
     yield from run_process_pending_deposits(spec, state)
@@ -357,7 +361,7 @@ def test_xmss_deposit_existing_key_tops_up(spec, state):
     control = state.copy()
     for _ in run_process_pending_deposits(spec, control):
         pass
-    state.pending_validator_deposits.append(prepare_xmss_deposit(spec, 0, 64))
+    state.pending_validator_requests.append(prepare_xmss_deposit(spec, 0, 64))
 
     yield from run_process_pending_deposits(spec, state)
 
@@ -376,8 +380,10 @@ def test_xmss_top_up_existing_validator(spec, state):
     count = len(state.validators)
     amount = spec.EFFECTIVE_BALANCE_INCREMENT
     pre_balance = state.balances[0]
-    state.pending_validator_deposits.append(
-        spec.PendingValidatorDeposit(pubkey=validator.pubkey, amount=amount, is_top_up=True)
+    state.pending_validator_requests.append(
+        pending_validator_request(
+            spec, spec.PendingValidatorTopUp(pubkey=validator.pubkey, amount=amount)
+        )
     )
 
     yield from run_process_pending_deposits(spec, state)
@@ -385,7 +391,7 @@ def test_xmss_top_up_existing_validator(spec, state):
     assert len(state.validators) == count
     assert state.validators[0] == validator
     assert state.balances[0] == pre_balance + amount
-    assert len(state.pending_validator_deposits) == 0
+    assert len(state.pending_validator_requests) == 0
 
 
 @with_izar_and_later
@@ -393,19 +399,23 @@ def test_xmss_top_up_existing_validator(spec, state):
 def test_xmss_top_up_unknown_key_ignored(spec, state):
     """An unknown top-up creates no validator and cannot block a valid deposit."""
     index = len(state.validators)
-    unknown = prepare_xmss_deposit(spec, index, 32)
-    unknown.is_top_up = True
-    unknown.amount = spec.get_activation_churn_limit(state) + spec.Gwei(1)
+    unknown = pending_validator_request(
+        spec,
+        spec.PendingValidatorTopUp(
+            pubkey=prepare_xmss_deposit(spec, index, 32).request.data.pubkey,
+            amount=spec.get_activation_churn_limit(state) + spec.Gwei(1),
+        ),
+    )
     deposit = prepare_xmss_deposit(spec, index + 1, 32)
-    state.pending_validator_deposits.append(unknown)
-    state.pending_validator_deposits.append(deposit)
+    state.pending_validator_requests.append(unknown)
+    state.pending_validator_requests.append(deposit)
 
     yield from run_process_pending_deposits(spec, state)
 
     assert len(state.validators) == index + 1
-    assert state.validators[index].pubkey == deposit.pubkey
-    assert state.balances[index] == deposit.amount
-    assert len(state.pending_validator_deposits) == 0
+    assert state.validators[index].pubkey == deposit.request.data.pubkey
+    assert state.balances[index] == deposit.request.data.amount
+    assert len(state.pending_validator_requests) == 0
 
 
 @with_izar_and_later
@@ -417,18 +427,21 @@ def test_xmss_top_up_follows_deposit_in_queue(spec, state):
     """
     index = len(state.validators)
     deposit = prepare_xmss_deposit(spec, index, 32)
-    top_up = spec.PendingValidatorDeposit(
-        pubkey=deposit.pubkey, amount=spec.EFFECTIVE_BALANCE_INCREMENT, is_top_up=True
+    top_up = pending_validator_request(
+        spec,
+        spec.PendingValidatorTopUp(
+            pubkey=deposit.request.data.pubkey, amount=spec.EFFECTIVE_BALANCE_INCREMENT
+        ),
     )
-    state.pending_validator_deposits.append(deposit)
-    state.pending_validator_deposits.append(top_up)
+    state.pending_validator_requests.append(deposit)
+    state.pending_validator_requests.append(top_up)
 
     yield from run_process_pending_deposits(spec, state)
 
     assert len(state.validators) == index + 1
-    assert state.validators[index].execution_address == deposit.execution_address
-    assert state.balances[index] == deposit.amount + top_up.amount
-    assert len(state.pending_validator_deposits) == 0
+    assert state.validators[index].execution_address == deposit.request.data.execution_address
+    assert state.balances[index] == deposit.request.data.amount + top_up.request.data.amount
+    assert len(state.pending_validator_requests) == 0
 
 
 @with_izar_and_later
@@ -440,7 +453,7 @@ def test_xmss_deposit_below_activation_balance(spec, state):
     activated until a top-up takes it to the activation balance.
     """
     index = len(state.validators)
-    state.pending_validator_deposits.append(prepare_xmss_deposit(spec, index, 31))
+    state.pending_validator_requests.append(prepare_xmss_deposit(spec, index, 31))
 
     yield from run_process_pending_deposits(spec, state)
 
@@ -459,7 +472,7 @@ def test_legacy_refund_clears_churn_carry(spec, state):
     legacy = legacy_deposit(spec, index, churn - unit)
     native = prepare_xmss_deposit(spec, index + 1, 2)
     state.pending_deposits.append(legacy)
-    state.pending_validator_deposits.append(native)
+    state.pending_validator_requests.append(native)
     state.deposit_balance_to_consume = 0
 
     yield from run_process_pending_deposits(spec, state)
@@ -470,7 +483,7 @@ def test_legacy_refund_clears_churn_carry(spec, state):
     )
     assert state.validators[index].exit_epoch == spec.get_current_epoch(state)
     assert len(state.pending_deposits) == 0
-    assert list(state.pending_validator_deposits) == [native]
+    assert list(state.pending_validator_requests) == [native]
     assert state.deposit_balance_to_consume == 0
 
 
@@ -481,13 +494,13 @@ def test_legacy_churn_block_prevents_native_processing(spec, state):
     legacy = legacy_deposit(spec, len(state.validators), churn + 1)
     native = prepare_xmss_deposit(spec, 1, 1)
     state.pending_deposits.append(legacy)
-    state.pending_validator_deposits.append(native)
+    state.pending_validator_requests.append(native)
     state.deposit_balance_to_consume = 0
 
     yield from run_process_pending_deposits(spec, state)
 
     assert list(state.pending_deposits) == [legacy]
-    assert list(state.pending_validator_deposits) == [native]
+    assert list(state.pending_validator_requests) == [native]
     assert state.deposit_balance_to_consume == churn
 
 
@@ -499,12 +512,12 @@ def test_unfinalized_legacy_head_stops_both_queues(spec, state):
     native = prepare_xmss_deposit(spec, 1, 1)
     native.slot = legacy.slot
     state.pending_deposits.append(legacy)
-    state.pending_validator_deposits.append(native)
+    state.pending_validator_requests.append(native)
 
     yield from run_process_pending_deposits(spec, state)
 
     assert list(state.pending_deposits) == [legacy]
-    assert list(state.pending_validator_deposits) == [native]
+    assert list(state.pending_validator_requests) == [native]
     assert state.deposit_balance_to_consume == 0
 
 
@@ -513,13 +526,16 @@ def test_unfinalized_legacy_head_stops_both_queues(spec, state):
 def test_native_deposit_sees_validator_created_by_legacy_queue(spec, state):
     index = len(state.validators)
     legacy = legacy_deposit(spec, index, spec.MIN_DEPOSIT_AMOUNT)
-    native = spec.PendingValidatorDeposit(
-        pubkey=spec.compute_deposit_pubkey(legacy.pubkey, legacy.withdrawal_credentials),
-        execution_address=b"\x77" * 20,
-        amount=spec.MIN_DEPOSIT_AMOUNT,
+    native = pending_validator_request(
+        spec,
+        spec.PendingValidatorDeposit(
+            pubkey=spec.compute_deposit_pubkey(legacy.pubkey, legacy.withdrawal_credentials),
+            execution_address=b"\x77" * 20,
+            amount=spec.MIN_DEPOSIT_AMOUNT,
+        ),
     )
     state.pending_deposits.append(legacy)
-    state.pending_validator_deposits.append(native)
+    state.pending_validator_requests.append(native)
 
     yield from run_process_pending_deposits(spec, state)
 
@@ -529,4 +545,4 @@ def test_native_deposit_sees_validator_created_by_legacy_queue(spec, state):
     assert state.validators[index].execution_address == legacy.withdrawal_credentials[12:]
     assert state.balances[index] == legacy.amount
     assert len(state.pending_deposits) == 0
-    assert list(state.pending_validator_deposits) == [native]
+    assert list(state.pending_validator_requests) == [native]

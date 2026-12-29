@@ -5,6 +5,7 @@ from eth_consensus_specs.test.context import (
     with_izar_and_later,
 )
 from eth_consensus_specs.test.helpers.constants import IZAR
+from eth_consensus_specs.test.helpers.deposits import pending_validator_request
 from eth_consensus_specs.test.helpers.izar.attesting_set import (
     CHURN,
     fixed_churn,
@@ -166,27 +167,27 @@ def test_native_deposits_start_epoch_after_legacy_queue_drains(spec, state):
         amount=unit,
     )
     native = prepare_xmss_deposit(spec, index + 1, 1)
-    native.amount = churn + unit
+    native.request.data.amount = churn + unit
     state.pending_deposits.append(legacy)
-    state.pending_validator_deposits.append(native)
+    state.pending_validator_requests.append(native)
     state.deposit_balance_to_consume = churn
 
     yield "pre", state
     yield "slots", 3 * int(spec.SLOTS_PER_EPOCH)
     next_epoch(spec, state)
     assert len(state.pending_deposits) == 0
-    assert list(state.pending_validator_deposits) == [native]
+    assert list(state.pending_validator_requests) == [native]
     assert state.deposit_balance_to_consume == 0
     assert state.balances[index] == legacy.amount
 
     next_epoch(spec, state)
-    assert list(state.pending_validator_deposits) == [native]
+    assert list(state.pending_validator_requests) == [native]
     assert state.deposit_balance_to_consume == churn
 
     next_epoch(spec, state)
-    assert len(state.pending_validator_deposits) == 0
+    assert len(state.pending_validator_requests) == 0
     assert state.deposit_balance_to_consume == 0
-    assert state.balances[index + 1] == native.amount
+    assert state.balances[index + 1] == native.request.data.amount
     yield "post", state
 
 
@@ -208,25 +209,23 @@ def test_postponed_legacy_top_up_does_not_block_native_queue(spec, state):
     )
     native = prepare_xmss_deposit(spec, index, 1)
     state.pending_deposits.append(legacy)
-    state.pending_validator_deposits.append(native)
-    postponed = spec.PendingValidatorDeposit(
-        pubkey=validator.pubkey,
-        amount=legacy.amount,
-        is_top_up=True,
+    state.pending_validator_requests.append(native)
+    postponed = pending_validator_request(
+        spec, spec.PendingValidatorTopUp(pubkey=validator.pubkey, amount=legacy.amount)
     )
 
     yield "pre", state
     yield "slots", 3 * int(spec.SLOTS_PER_EPOCH)
     next_epoch(spec, state)
     assert len(state.pending_deposits) == 0
-    assert list(state.pending_validator_deposits) == [native, postponed]
+    assert list(state.pending_validator_requests) == [native, postponed]
 
     next_epoch(spec, state)
-    assert list(state.pending_validator_deposits) == [postponed]
-    assert state.balances[index] == native.amount
+    assert list(state.pending_validator_requests) == [postponed]
+    assert state.balances[index] == native.request.data.amount
     pre_balance = state.balances[0]
 
     next_epoch(spec, state)
-    assert len(state.pending_validator_deposits) == 0
+    assert len(state.pending_validator_requests) == 0
     assert state.balances[0] > pre_balance
     yield "post", state

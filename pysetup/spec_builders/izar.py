@@ -11,6 +11,8 @@ class IzarSpecBuilder(BaseSpecBuilder):
         return f"""
 from hashlib import shake_256 as shake256_hash
 
+from ssz.union import CompatibleUnion
+
 from eth_consensus_specs.heze import {preset_name} as heze
 from eth_consensus_specs.utils import xmss
 """

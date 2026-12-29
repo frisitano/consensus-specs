@@ -314,7 +314,7 @@ def test_xmss_named_deposit_then_blocks(spec, state):
     """
     index = len(state.validators)
     deposit = prepare_xmss_deposit(spec, index, 64)
-    state.pending_validator_deposits.append(deposit)
+    state.pending_validator_requests.append(deposit)
     # Move to the last slot of the epoch, so the next block crosses into the next
     slot = state.slot + spec.SLOTS_PER_EPOCH - (state.slot % spec.SLOTS_PER_EPOCH) - 1
     next_slots(spec, state, slot - state.slot)
@@ -330,9 +330,9 @@ def test_xmss_named_deposit_then_blocks(spec, state):
     yield "post", state
 
     assert len(state.validators) == index + 1
-    assert state.validators[index].pubkey == deposit.pubkey
+    assert state.validators[index].pubkey == deposit.request.data.pubkey
     assert state.validators[index].exit_epoch == spec.FAR_FUTURE_EPOCH
-    assert state.balances[index] == deposit.amount
+    assert state.balances[index] == deposit.request.data.amount
 
 
 def run_block_with_attester_slashings(spec, state, indices_per_slashing, valid=True):
