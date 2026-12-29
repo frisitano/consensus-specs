@@ -61,8 +61,8 @@
   - [New containers](#new-containers)
     - [`AttestingSet`](#attestingset)
     - [`LegacyBuilderDepositRequest`](#legacybuilderdepositrequest)
-    - [`ValidatorDeposit`](#validatordeposit)
-    - [`ValidatorTopUp`](#validatortopup)
+    - [`PendingValidatorDeposit`](#pendingvalidatordeposit)
+    - [`PendingValidatorTopUp`](#pendingvalidatortopup)
     - [`ValidatorRequest`](#validatorrequest)
     - [`ValidatorDepositRequest`](#validatordepositrequest)
     - [`ValidatorTopUpRequest`](#validatortopuprequest)
@@ -1263,12 +1263,12 @@ class LegacyBuilderDepositRequest(Container):
     signature: Bytes96
 ```
 
-#### `ValidatorDeposit`
+#### `PendingValidatorDeposit`
 
 *[New in Izar:EIP8394]*
 
 ```python
-class ValidatorDeposit(ProgressiveContainer):
+class PendingValidatorDeposit(ProgressiveContainer):
     ACTIVE_FIELDS = active_fields(width=6)
 
     pubkey: XMSSPubkey
@@ -1279,12 +1279,12 @@ class ValidatorDeposit(ProgressiveContainer):
     slot: Slot
 ```
 
-#### `ValidatorTopUp`
+#### `PendingValidatorTopUp`
 
 *[New in Izar:EIP8394]*
 
 ```python
-class ValidatorTopUp(ProgressiveContainer):
+class PendingValidatorTopUp(ProgressiveContainer):
     ACTIVE_FIELDS = active_fields(width=6, gaps=(1, 2, 3))
 
     pubkey: XMSSPubkey
@@ -1302,9 +1302,9 @@ The execution request type bytes and wire records are unchanged.
 
 ```python
 class ValidatorRequest(CompatibleUnion):
-    OPTIONS = {1: ValidatorDeposit, 2: ValidatorTopUp}
+    OPTIONS = {1: PendingValidatorDeposit, 2: PendingValidatorTopUp}
 
-    data: ValidatorDeposit | ValidatorTopUp
+    data: PendingValidatorDeposit | PendingValidatorTopUp
 ```
 
 #### `ValidatorDepositRequest`
@@ -2537,7 +2537,7 @@ def apply_pending_deposit(state: BeaconState, deposit: PendingDeposit) -> None:
     index = get_index_for_new_validator(state)
     add_validator_to_registry(
         state,
-        ValidatorDeposit(
+        PendingValidatorDeposit(
             pubkey=pubkey,
             vrf_root=VRFRoot(),
             execution_address=execution_address,
@@ -2588,7 +2588,7 @@ def apply_pending_deposit(state: BeaconState, deposit: PendingDeposit) -> None:
 +    index = get_index_for_new_validator(state)
 +    add_validator_to_registry(
 +        state,
-+        ValidatorDeposit(
++        PendingValidatorDeposit(
 +            pubkey=pubkey,
 +            vrf_root=VRFRoot(),
 +            execution_address=execution_address,
@@ -2615,7 +2615,7 @@ def apply_pending_validator_request(state: BeaconState, pending: ValidatorReques
     if request.pubkey in validator_pubkeys:
         index = ValidatorIndex(validator_pubkeys.index(request.pubkey))
         increase_balance(state, index, request.amount)
-    elif isinstance(request, ValidatorDeposit):
+    elif isinstance(request, PendingValidatorDeposit):
         add_validator_to_registry(state, request)
 ```
 
@@ -2664,7 +2664,9 @@ def process_pending_deposits(state: BeaconState) -> None:
             deposits_to_postpone.append(
                 ValidatorRequest(
                     selector=2,
-                    data=ValidatorTopUp(pubkey=pubkey, amount=deposit.amount, slot=deposit.slot),
+                    data=PendingValidatorTopUp(
+                        pubkey=pubkey, amount=deposit.amount, slot=deposit.slot
+                    ),
                 )
             )
         else:
@@ -2730,7 +2732,9 @@ def process_pending_deposits(state: BeaconState) -> None:
 +            deposits_to_postpone.append(
 +                ValidatorRequest(
 +                    selector=2,
-+                    data=ValidatorTopUp(pubkey=pubkey, amount=deposit.amount, slot=deposit.slot),
++                    data=PendingValidatorTopUp(
++                        pubkey=pubkey, amount=deposit.amount, slot=deposit.slot
++                    ),
 +                )
 +            )
          else:
@@ -2787,7 +2791,7 @@ def process_pending_validator_requests(state: BeaconState) -> None:
             validator = state.validators[ValidatorIndex(validator_pubkeys.index(request.pubkey))]
             is_validator_exited = validator.exit_epoch < FAR_FUTURE_EPOCH
             is_validator_withdrawn = validator.withdrawable_epoch < next_epoch
-        elif isinstance(request, ValidatorTopUp):
+        elif isinstance(request, PendingValidatorTopUp):
             # An unknown key cannot be credited and consumes no churn.
             next_request_index += 1
             continue
@@ -3729,7 +3733,7 @@ def process_validator_deposit_request(state: BeaconState, request: ValidatorDepo
     state.pending_validator_requests.append(
         ValidatorRequest(
             selector=1,
-            data=ValidatorDeposit(
+            data=PendingValidatorDeposit(
                 pubkey=request.pubkey,
                 vrf_root=request.vrf_root,
                 execution_address=request.execution_address,
@@ -3750,7 +3754,9 @@ def process_validator_top_up_request(state: BeaconState, request: ValidatorTopUp
     state.pending_validator_requests.append(
         ValidatorRequest(
             selector=2,
-            data=ValidatorTopUp(pubkey=request.pubkey, amount=request.amount, slot=state.slot),
+            data=PendingValidatorTopUp(
+                pubkey=request.pubkey, amount=request.amount, slot=state.slot
+            ),
         )
     )
 ```
@@ -3760,7 +3766,7 @@ def process_validator_top_up_request(state: BeaconState, request: ValidatorTopUp
 *[Modified in Izar:EIP8148:EIP8394:EIP8530:EIP8561]*
 
 ```python
-def get_validator_from_deposit(deposit: ValidatorDeposit) -> Validator:
+def get_validator_from_deposit(deposit: PendingValidatorDeposit) -> Validator:
     maximum = deposit.max_effective_balance
     if maximum < MIN_ACTIVATION_BALANCE or maximum > MAX_EFFECTIVE_BALANCE_IZAR:
         maximum = MAX_EFFECTIVE_BALANCE_IZAR
@@ -3801,7 +3807,7 @@ def get_validator_from_deposit(deposit: ValidatorDeposit) -> Validator:
 -def get_validator_from_deposit(
 -    pubkey: BLSPubkey, withdrawal_credentials: Bytes32, amount: Gwei
 -) -> Validator:
-+def get_validator_from_deposit(deposit: ValidatorDeposit) -> Validator:
++def get_validator_from_deposit(deposit: PendingValidatorDeposit) -> Validator:
 +    maximum = deposit.max_effective_balance
 +    if maximum < MIN_ACTIVATION_BALANCE or maximum > MAX_EFFECTIVE_BALANCE_IZAR:
 +        maximum = MAX_EFFECTIVE_BALANCE_IZAR
@@ -3841,7 +3847,7 @@ def get_validator_from_deposit(deposit: ValidatorDeposit) -> Validator:
 *[Modified in Izar:EIP8394:EIP8530]*
 
 ```python
-def add_validator_to_registry(state: BeaconState, deposit: ValidatorDeposit) -> None:
+def add_validator_to_registry(state: BeaconState, deposit: PendingValidatorDeposit) -> None:
     index = get_index_for_new_validator(state)
     # [Modified in Izar:EIP8530]
     validator = get_validator_from_deposit(deposit)
@@ -3859,7 +3865,7 @@ def add_validator_to_registry(state: BeaconState, deposit: ValidatorDeposit) -> 
 -def add_validator_to_registry(
 -    state: BeaconState, pubkey: BLSPubkey, withdrawal_credentials: Bytes32, amount: Gwei
 -) -> None:
-+def add_validator_to_registry(state: BeaconState, deposit: ValidatorDeposit) -> None:
++def add_validator_to_registry(state: BeaconState, deposit: PendingValidatorDeposit) -> None:
      index = get_index_for_new_validator(state)
 -    validator = get_validator_from_deposit(pubkey, withdrawal_credentials, amount)
 +    validator = get_validator_from_deposit(deposit)

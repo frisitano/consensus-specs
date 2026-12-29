@@ -211,7 +211,7 @@ def test_postponed_legacy_top_up_does_not_block_native_queue(spec, state):
     state.pending_deposits.append(legacy)
     state.pending_validator_requests.append(native)
     postponed = pending_validator_request(
-        spec, spec.ValidatorTopUp(pubkey=validator.pubkey, amount=legacy.amount)
+        spec, spec.PendingValidatorTopUp(pubkey=validator.pubkey, amount=legacy.amount)
     )
 
     yield "pre", state

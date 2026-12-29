@@ -100,7 +100,7 @@ def test_check_if_validator_active(spec, state):
     if is_post_izar(spec):
         spec.add_validator_to_registry(
             state,
-            spec.ValidatorDeposit(
+            spec.PendingValidatorDeposit(
                 pubkey=xmss_pubkeys[new_validator_index],
                 vrf_root=get_vrf_root(new_validator_index),
                 amount=amount,

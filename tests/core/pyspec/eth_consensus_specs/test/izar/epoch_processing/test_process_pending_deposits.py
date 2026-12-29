@@ -275,7 +275,9 @@ def test_repeat_deposit_to_new_legacy_validator_is_postponed(spec, state):
     assert list(state.pending_validator_requests) == [
         pending_validator_request(
             spec,
-            spec.ValidatorTopUp(pubkey=state.validators[index].pubkey, amount=deposit.amount),
+            spec.PendingValidatorTopUp(
+                pubkey=state.validators[index].pubkey, amount=deposit.amount
+            ),
             deposit.slot,
         )
     ]
@@ -379,7 +381,9 @@ def test_xmss_top_up_existing_validator(spec, state):
     amount = spec.EFFECTIVE_BALANCE_INCREMENT
     pre_balance = state.balances[0]
     state.pending_validator_requests.append(
-        pending_validator_request(spec, spec.ValidatorTopUp(pubkey=validator.pubkey, amount=amount))
+        pending_validator_request(
+            spec, spec.PendingValidatorTopUp(pubkey=validator.pubkey, amount=amount)
+        )
     )
 
     yield from run_process_pending_deposits(spec, state)
@@ -397,7 +401,7 @@ def test_xmss_top_up_unknown_key_ignored(spec, state):
     index = len(state.validators)
     unknown = pending_validator_request(
         spec,
-        spec.ValidatorTopUp(
+        spec.PendingValidatorTopUp(
             pubkey=prepare_xmss_deposit(spec, index, 32).data.pubkey,
             amount=spec.get_activation_churn_limit(state) + spec.Gwei(1),
         ),
@@ -425,7 +429,9 @@ def test_xmss_top_up_follows_deposit_in_queue(spec, state):
     deposit = prepare_xmss_deposit(spec, index, 32)
     top_up = pending_validator_request(
         spec,
-        spec.ValidatorTopUp(pubkey=deposit.data.pubkey, amount=spec.EFFECTIVE_BALANCE_INCREMENT),
+        spec.PendingValidatorTopUp(
+            pubkey=deposit.data.pubkey, amount=spec.EFFECTIVE_BALANCE_INCREMENT
+        ),
     )
     state.pending_validator_requests.append(deposit)
     state.pending_validator_requests.append(top_up)
@@ -522,7 +528,7 @@ def test_native_deposit_sees_validator_created_by_legacy_queue(spec, state):
     legacy = legacy_deposit(spec, index, spec.MIN_DEPOSIT_AMOUNT)
     native = pending_validator_request(
         spec,
-        spec.ValidatorDeposit(
+        spec.PendingValidatorDeposit(
             pubkey=spec.compute_deposit_pubkey(legacy.pubkey, legacy.withdrawal_credentials),
             execution_address=b"\x77" * 20,
             amount=spec.MIN_DEPOSIT_AMOUNT,
