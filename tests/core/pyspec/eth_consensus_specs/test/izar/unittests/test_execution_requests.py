@@ -133,6 +133,7 @@ def test_pending_validator_requests_ssz_round_trip(spec):
     queue = state.pending_validator_requests
     assert spec.ssz_deserialize(spec.PendingValidatorRequests, spec.ssz_serialize(queue)) == queue
     for pending, tag, record in zip(queue, (b"\x01", b"\x02"), wire, strict=True):
+        assert pending.get_amount() == amount
         assert pending.data.slot == state.slot
         assert spec.ssz_serialize(pending) == tag + record[1:] + spec.ssz_serialize(state.slot)
     assert spec.get_execution_requests_list(decoded) == wire

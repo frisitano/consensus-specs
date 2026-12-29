@@ -373,6 +373,9 @@ class PendingDeposit(Container):
     amount: Gwei
     signature: BLSSignature
     slot: Slot
+
+    def get_amount(self) -> Gwei:
+        return self.amount
 ```
 
 #### `PendingPartialWithdrawal`

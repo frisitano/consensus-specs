@@ -367,12 +367,6 @@ def pending_validator_request(spec, request, slot=None):
     return spec.PendingValidatorRequest(selector=selector, data=request)
 
 
-def pending_deposit_amount(spec, pending):
-    if is_post_izar(spec):
-        return pending.data.amount
-    return pending.amount
-
-
 def prepare_pending_deposit(
     spec,
     validator_index,
@@ -606,7 +600,7 @@ def run_pending_deposit_applying(spec, state, pending_deposit, validator_index, 
     if not is_post_heze(spec):
         state.deposit_requests_start_index = state.eth1_deposit_index
 
-    amount = pending_deposit_amount(spec, pending_deposit)
+    amount = pending_deposit.get_amount()
     # ensure there is enough churn to apply the deposit
     if amount > get_activation_churn_limit(spec, state):
         state.deposit_balance_to_consume = amount - get_activation_churn_limit(spec, state)

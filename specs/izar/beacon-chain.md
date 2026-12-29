@@ -1018,6 +1018,9 @@ class PendingDeposit(Container):
     # [Modified in Izar:EIP8530]
     signature: Bytes96
     slot: Slot
+
+    def get_amount(self) -> Gwei:
+        return self.amount
 ```
 
 <details>
@@ -1032,6 +1035,9 @@ class PendingDeposit(Container):
 -    signature: BLSSignature
 +    signature: Bytes96
      slot: Slot
+
+     def get_amount(self) -> Gwei:
+         return self.amount
 ```
 
 </details>
@@ -1305,6 +1311,9 @@ class PendingValidatorRequest(CompatibleUnion):
     OPTIONS = {1: PendingValidatorDeposit, 2: PendingValidatorTopUp}
 
     data: PendingValidatorDeposit | PendingValidatorTopUp
+
+    def get_amount(self) -> Gwei:
+        return self.data.amount
 ```
 
 #### `ValidatorDepositRequest`

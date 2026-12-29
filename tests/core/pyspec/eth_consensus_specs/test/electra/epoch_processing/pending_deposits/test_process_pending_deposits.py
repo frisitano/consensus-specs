@@ -20,7 +20,6 @@ from eth_consensus_specs.test.helpers.constants import (
 )
 from eth_consensus_specs.test.helpers.deposits import (
     get_pending_deposit_queue,
-    pending_deposit_amount,
     prepare_pending_deposit,
 )
 from eth_consensus_specs.test.helpers.epoch_processing import (
@@ -44,7 +43,7 @@ def run_process_pending_deposits(spec, state):
 
 def _ensure_enough_churn_to_process_deposits(spec, state):
     state.deposit_balance_to_consume = sum(
-        pending_deposit_amount(spec, d) for d in get_pending_deposit_queue(spec, state)
+        d.get_amount() for d in get_pending_deposit_queue(spec, state)
     )
 
 
