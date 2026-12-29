@@ -144,7 +144,7 @@ def prepare_xmss_deposit(spec, key_index, eth):
     """Build a native Izar pending deposit for the given test key."""
     return pending_validator_request(
         spec,
-        spec.PendingValidatorDeposit(
+        spec.ValidatorDeposit(
             pubkey=xmss_pubkeys[key_index],
             vrf_root=get_vrf_root(key_index),
             execution_address=ADDRESS,
