@@ -63,7 +63,7 @@
     - [`LegacyBuilderDepositRequest`](#legacybuilderdepositrequest)
     - [`PendingValidatorDeposit`](#pendingvalidatordeposit)
     - [`PendingValidatorTopUp`](#pendingvalidatortopup)
-    - [`ValidatorRequest`](#validatorrequest)
+    - [`PendingValidatorRequest`](#pendingvalidatorrequest)
     - [`ValidatorDepositRequest`](#validatordepositrequest)
     - [`ValidatorTopUpRequest`](#validatortopuprequest)
     - [`BuilderTopUpRequest`](#buildertopuprequest)
@@ -392,7 +392,7 @@ class BuilderTopUpRequests(ProgressiveList[BuilderTopUpRequest]):
 *[New in Izar:EIP8394]*
 
 ```python
-class PendingValidatorRequests(ProgressiveList[ValidatorRequest]):
+class PendingValidatorRequests(ProgressiveList[PendingValidatorRequest]):
     """Validator deposits and top-ups awaiting epoch processing."""
 
     LIMIT = None
@@ -1292,7 +1292,7 @@ class PendingValidatorTopUp(ProgressiveContainer):
     slot: Slot
 ```
 
-#### `ValidatorRequest`
+#### `PendingValidatorRequest`
 
 *[New in Izar:EIP8394]*
 
@@ -1301,7 +1301,7 @@ place the public key, amount, and processing slot in the same tree positions.
 The execution request type bytes and wire records are unchanged.
 
 ```python
-class ValidatorRequest(CompatibleUnion):
+class PendingValidatorRequest(CompatibleUnion):
     OPTIONS = {1: PendingValidatorDeposit, 2: PendingValidatorTopUp}
 
     data: PendingValidatorDeposit | PendingValidatorTopUp
@@ -2609,7 +2609,7 @@ def apply_pending_deposit(state: BeaconState, deposit: PendingDeposit) -> None:
 *[New in Izar:EIP8394]*
 
 ```python
-def apply_pending_validator_request(state: BeaconState, pending: ValidatorRequest) -> None:
+def apply_pending_validator_request(state: BeaconState, pending: PendingValidatorRequest) -> None:
     request = pending.data
     validator_pubkeys = [validator.pubkey for validator in state.validators]
     if request.pubkey in validator_pubkeys:
@@ -2662,7 +2662,7 @@ def process_pending_deposits(state: BeaconState) -> None:
             # Validator is exiting, postpone the deposit until after withdrawable epoch
             # [Modified in Izar:EIP8394]
             deposits_to_postpone.append(
-                ValidatorRequest(
+                PendingValidatorRequest(
                     selector=2,
                     data=PendingValidatorTopUp(
                         pubkey=pubkey, amount=deposit.amount, slot=deposit.slot
@@ -2730,7 +2730,7 @@ def process_pending_deposits(state: BeaconState) -> None:
          elif is_validator_exited:
 -            deposits_to_postpone.append(deposit)
 +            deposits_to_postpone.append(
-+                ValidatorRequest(
++                PendingValidatorRequest(
 +                    selector=2,
 +                    data=PendingValidatorTopUp(
 +                        pubkey=pubkey, amount=deposit.amount, slot=deposit.slot
@@ -3731,7 +3731,7 @@ def process_attestation(
 ```python
 def process_validator_deposit_request(state: BeaconState, request: ValidatorDepositRequest) -> None:
     state.pending_validator_requests.append(
-        ValidatorRequest(
+        PendingValidatorRequest(
             selector=1,
             data=PendingValidatorDeposit(
                 pubkey=request.pubkey,
@@ -3752,7 +3752,7 @@ def process_validator_deposit_request(state: BeaconState, request: ValidatorDepo
 ```python
 def process_validator_top_up_request(state: BeaconState, request: ValidatorTopUpRequest) -> None:
     state.pending_validator_requests.append(
-        ValidatorRequest(
+        PendingValidatorRequest(
             selector=2,
             data=PendingValidatorTopUp(
                 pubkey=request.pubkey, amount=request.amount, slot=state.slot
