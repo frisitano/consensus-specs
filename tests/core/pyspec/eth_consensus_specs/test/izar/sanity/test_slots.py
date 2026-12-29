@@ -167,7 +167,7 @@ def test_native_deposits_start_epoch_after_legacy_queue_drains(spec, state):
         amount=unit,
     )
     native = prepare_xmss_deposit(spec, index + 1, 1)
-    native.request.data.amount = churn + unit
+    native.data.amount = churn + unit
     state.pending_deposits.append(legacy)
     state.pending_validator_requests.append(native)
     state.deposit_balance_to_consume = churn
@@ -187,7 +187,7 @@ def test_native_deposits_start_epoch_after_legacy_queue_drains(spec, state):
     next_epoch(spec, state)
     assert len(state.pending_validator_requests) == 0
     assert state.deposit_balance_to_consume == 0
-    assert state.balances[index + 1] == native.request.data.amount
+    assert state.balances[index + 1] == native.data.amount
     yield "post", state
 
 
@@ -222,7 +222,7 @@ def test_postponed_legacy_top_up_does_not_block_native_queue(spec, state):
 
     next_epoch(spec, state)
     assert list(state.pending_validator_requests) == [postponed]
-    assert state.balances[index] == native.request.data.amount
+    assert state.balances[index] == native.data.amount
     pre_balance = state.balances[0]
 
     next_epoch(spec, state)

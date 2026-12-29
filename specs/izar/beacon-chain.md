@@ -64,7 +64,6 @@
     - [`ValidatorDeposit`](#validatordeposit)
     - [`ValidatorTopUp`](#validatortopup)
     - [`ValidatorRequest`](#validatorrequest)
-    - [`PendingValidatorRequest`](#pendingvalidatorrequest)
     - [`ValidatorDepositRequest`](#validatordepositrequest)
     - [`ValidatorTopUpRequest`](#validatortopuprequest)
     - [`BuilderTopUpRequest`](#buildertopuprequest)
@@ -393,7 +392,7 @@ class BuilderTopUpRequests(ProgressiveList[BuilderTopUpRequest]):
 *[New in Izar:EIP8394]*
 
 ```python
-class PendingValidatorRequests(ProgressiveList[PendingValidatorRequest]):
+class PendingValidatorRequests(ProgressiveList[ValidatorRequest]):
     """Validator deposits and top-ups awaiting epoch processing."""
 
     LIMIT = None
@@ -1270,13 +1269,14 @@ class LegacyBuilderDepositRequest(Container):
 
 ```python
 class ValidatorDeposit(ProgressiveContainer):
-    ACTIVE_FIELDS = active_fields(width=5)
+    ACTIVE_FIELDS = active_fields(width=6)
 
     pubkey: XMSSPubkey
     vrf_root: VRFRoot
     execution_address: ExecutionAddress
     max_effective_balance: Gwei
     amount: Gwei
+    slot: Slot
 ```
 
 #### `ValidatorTopUp`
@@ -1285,10 +1285,11 @@ class ValidatorDeposit(ProgressiveContainer):
 
 ```python
 class ValidatorTopUp(ProgressiveContainer):
-    ACTIVE_FIELDS = active_fields(width=5, gaps=(1, 2, 3))
+    ACTIVE_FIELDS = active_fields(width=6, gaps=(1, 2, 3))
 
     pubkey: XMSSPubkey
     amount: Gwei
+    slot: Slot
 ```
 
 #### `ValidatorRequest`
@@ -1296,24 +1297,14 @@ class ValidatorTopUp(ProgressiveContainer):
 *[New in Izar:EIP8394]*
 
 The state-only selectors are 1 for a deposit and 2 for a top-up. Both variants
-place the public key and amount in the same tree positions. The execution
-request type bytes and wire records are unchanged.
+place the public key, amount, and processing slot in the same tree positions.
+The execution request type bytes and wire records are unchanged.
 
 ```python
 class ValidatorRequest(CompatibleUnion):
     OPTIONS = {1: ValidatorDeposit, 2: ValidatorTopUp}
 
     data: ValidatorDeposit | ValidatorTopUp
-```
-
-#### `PendingValidatorRequest`
-
-*[New in Izar:EIP8394]*
-
-```python
-class PendingValidatorRequest(Container):
-    slot: Slot
-    request: ValidatorRequest
 ```
 
 #### `ValidatorDepositRequest`
@@ -2618,8 +2609,8 @@ def apply_pending_deposit(state: BeaconState, deposit: PendingDeposit) -> None:
 *[New in Izar:EIP8394]*
 
 ```python
-def apply_pending_validator_request(state: BeaconState, pending: PendingValidatorRequest) -> None:
-    request = pending.request.data
+def apply_pending_validator_request(state: BeaconState, pending: ValidatorRequest) -> None:
+    request = pending.data
     validator_pubkeys = [validator.pubkey for validator in state.validators]
     if request.pubkey in validator_pubkeys:
         index = ValidatorIndex(validator_pubkeys.index(request.pubkey))
@@ -2671,12 +2662,9 @@ def process_pending_deposits(state: BeaconState) -> None:
             # Validator is exiting, postpone the deposit until after withdrawable epoch
             # [Modified in Izar:EIP8394]
             deposits_to_postpone.append(
-                PendingValidatorRequest(
-                    slot=deposit.slot,
-                    request=ValidatorRequest(
-                        selector=2,
-                        data=ValidatorTopUp(pubkey=pubkey, amount=deposit.amount),
-                    ),
+                ValidatorRequest(
+                    selector=2,
+                    data=ValidatorTopUp(pubkey=pubkey, amount=deposit.amount, slot=deposit.slot),
                 )
             )
         else:
@@ -2740,12 +2728,9 @@ def process_pending_deposits(state: BeaconState) -> None:
          elif is_validator_exited:
 -            deposits_to_postpone.append(deposit)
 +            deposits_to_postpone.append(
-+                PendingValidatorRequest(
-+                    slot=deposit.slot,
-+                    request=ValidatorRequest(
-+                        selector=2,
-+                        data=ValidatorTopUp(pubkey=pubkey, amount=deposit.amount),
-+                    ),
++                ValidatorRequest(
++                    selector=2,
++                    data=ValidatorTopUp(pubkey=pubkey, amount=deposit.amount, slot=deposit.slot),
 +                )
 +            )
          else:
@@ -2785,9 +2770,9 @@ def process_pending_validator_requests(state: BeaconState) -> None:
     finalized_slot = compute_start_slot_at_epoch(state.finalized_checkpoint.epoch)
 
     for pending in state.pending_validator_requests:
-        request = pending.request.data
+        request = pending.data
         # Check if deposit has been finalized, otherwise, stop processing.
-        if pending.slot > finalized_slot:
+        if request.slot > finalized_slot:
             break
 
         # Check if number of processed deposits has not reached the limit, otherwise, stop processing.
@@ -3742,17 +3727,15 @@ def process_attestation(
 ```python
 def process_validator_deposit_request(state: BeaconState, request: ValidatorDepositRequest) -> None:
     state.pending_validator_requests.append(
-        PendingValidatorRequest(
-            slot=state.slot,
-            request=ValidatorRequest(
-                selector=1,
-                data=ValidatorDeposit(
-                    pubkey=request.pubkey,
-                    vrf_root=request.vrf_root,
-                    execution_address=request.execution_address,
-                    max_effective_balance=request.max_effective_balance,
-                    amount=request.amount,
-                ),
+        ValidatorRequest(
+            selector=1,
+            data=ValidatorDeposit(
+                pubkey=request.pubkey,
+                vrf_root=request.vrf_root,
+                execution_address=request.execution_address,
+                max_effective_balance=request.max_effective_balance,
+                amount=request.amount,
+                slot=state.slot,
             ),
         )
     )
@@ -3765,12 +3748,9 @@ def process_validator_deposit_request(state: BeaconState, request: ValidatorDepo
 ```python
 def process_validator_top_up_request(state: BeaconState, request: ValidatorTopUpRequest) -> None:
     state.pending_validator_requests.append(
-        PendingValidatorRequest(
-            slot=state.slot,
-            request=ValidatorRequest(
-                selector=2,
-                data=ValidatorTopUp(pubkey=request.pubkey, amount=request.amount),
-            ),
+        ValidatorRequest(
+            selector=2,
+            data=ValidatorTopUp(pubkey=request.pubkey, amount=request.amount, slot=state.slot),
         )
     )
 ```

@@ -193,7 +193,7 @@ def test_top_up_deposit_names_xmss_pubkey(spec, state):
     pre_balance = state.balances[validator_index]
     amount = spec.EFFECTIVE_BALANCE_INCREMENT
     deposit = prepare_pending_deposit(spec, validator_index, amount)
-    assert deposit.request.data.pubkey == state.validators[validator_index].pubkey
+    assert deposit.data.pubkey == state.validators[validator_index].pubkey
     state.pending_validator_requests.append(deposit)
 
     yield from run_process_pending_deposits(spec, state)
@@ -275,9 +275,7 @@ def test_repeat_deposit_to_new_legacy_validator_is_postponed(spec, state):
     assert list(state.pending_validator_requests) == [
         pending_validator_request(
             spec,
-            spec.ValidatorTopUp(
-                pubkey=state.validators[index].pubkey, amount=deposit.amount
-            ),
+            spec.ValidatorTopUp(pubkey=state.validators[index].pubkey, amount=deposit.amount),
             deposit.slot,
         )
     ]
@@ -381,9 +379,7 @@ def test_xmss_top_up_existing_validator(spec, state):
     amount = spec.EFFECTIVE_BALANCE_INCREMENT
     pre_balance = state.balances[0]
     state.pending_validator_requests.append(
-        pending_validator_request(
-            spec, spec.ValidatorTopUp(pubkey=validator.pubkey, amount=amount)
-        )
+        pending_validator_request(spec, spec.ValidatorTopUp(pubkey=validator.pubkey, amount=amount))
     )
 
     yield from run_process_pending_deposits(spec, state)
@@ -402,7 +398,7 @@ def test_xmss_top_up_unknown_key_ignored(spec, state):
     unknown = pending_validator_request(
         spec,
         spec.ValidatorTopUp(
-            pubkey=prepare_xmss_deposit(spec, index, 32).request.data.pubkey,
+            pubkey=prepare_xmss_deposit(spec, index, 32).data.pubkey,
             amount=spec.get_activation_churn_limit(state) + spec.Gwei(1),
         ),
     )
@@ -413,8 +409,8 @@ def test_xmss_top_up_unknown_key_ignored(spec, state):
     yield from run_process_pending_deposits(spec, state)
 
     assert len(state.validators) == index + 1
-    assert state.validators[index].pubkey == deposit.request.data.pubkey
-    assert state.balances[index] == deposit.request.data.amount
+    assert state.validators[index].pubkey == deposit.data.pubkey
+    assert state.balances[index] == deposit.data.amount
     assert len(state.pending_validator_requests) == 0
 
 
@@ -429,9 +425,7 @@ def test_xmss_top_up_follows_deposit_in_queue(spec, state):
     deposit = prepare_xmss_deposit(spec, index, 32)
     top_up = pending_validator_request(
         spec,
-        spec.ValidatorTopUp(
-            pubkey=deposit.request.data.pubkey, amount=spec.EFFECTIVE_BALANCE_INCREMENT
-        ),
+        spec.ValidatorTopUp(pubkey=deposit.data.pubkey, amount=spec.EFFECTIVE_BALANCE_INCREMENT),
     )
     state.pending_validator_requests.append(deposit)
     state.pending_validator_requests.append(top_up)
@@ -439,8 +433,8 @@ def test_xmss_top_up_follows_deposit_in_queue(spec, state):
     yield from run_process_pending_deposits(spec, state)
 
     assert len(state.validators) == index + 1
-    assert state.validators[index].execution_address == deposit.request.data.execution_address
-    assert state.balances[index] == deposit.request.data.amount + top_up.request.data.amount
+    assert state.validators[index].execution_address == deposit.data.execution_address
+    assert state.balances[index] == deposit.data.amount + top_up.data.amount
     assert len(state.pending_validator_requests) == 0
 
 
@@ -510,7 +504,7 @@ def test_unfinalized_legacy_head_stops_both_queues(spec, state):
     legacy = legacy_deposit(spec, len(state.validators), spec.MIN_DEPOSIT_AMOUNT)
     legacy.slot = spec.compute_start_slot_at_epoch(state.finalized_checkpoint.epoch) + 1
     native = prepare_xmss_deposit(spec, 1, 1)
-    native.slot = legacy.slot
+    native.data.slot = legacy.slot
     state.pending_deposits.append(legacy)
     state.pending_validator_requests.append(native)
 

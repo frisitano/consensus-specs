@@ -363,14 +363,13 @@ def pending_validator_request(spec, request, slot=None):
     if slot is None:
         slot = spec.GENESIS_SLOT
     selector = 1 if isinstance(request, spec.ValidatorDeposit) else 2
-    return spec.PendingValidatorRequest(
-        slot=slot, request=spec.ValidatorRequest(selector=selector, data=request)
-    )
+    request.slot = slot
+    return spec.ValidatorRequest(selector=selector, data=request)
 
 
 def pending_deposit_amount(spec, pending):
     if is_post_izar(spec):
-        return pending.request.data.amount
+        return pending.data.amount
     return pending.amount
 
 

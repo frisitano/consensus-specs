@@ -330,9 +330,9 @@ def test_xmss_named_deposit_then_blocks(spec, state):
     yield "post", state
 
     assert len(state.validators) == index + 1
-    assert state.validators[index].pubkey == deposit.request.data.pubkey
+    assert state.validators[index].pubkey == deposit.data.pubkey
     assert state.validators[index].exit_epoch == spec.FAR_FUTURE_EPOCH
-    assert state.balances[index] == deposit.request.data.amount
+    assert state.balances[index] == deposit.data.amount
 
 
 def run_block_with_attester_slashings(spec, state, indices_per_slashing, valid=True):
