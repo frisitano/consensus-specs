@@ -306,11 +306,11 @@ def test_parent_payload_xmss_top_ups_preserve_registration(spec, state):
     balance = state.balances[0]
     amount = spec.MIN_DEPOSIT_AMOUNT
     requests = spec.ExecutionRequests(
-        validator_deposits=spec.ValidatorDepositRequests.of(
-            spec.ValidatorDepositRequest(pubkey=validator.pubkey, amount=amount, is_top_up=True)
+        validator_top_ups=spec.ValidatorTopUpRequests.of(
+            spec.ValidatorTopUpRequest(pubkey=validator.pubkey, amount=amount)
         ),
-        builder_deposits=spec.BuilderDepositRequests.of(
-            spec.BuilderDepositRequest(pubkey=builder.pubkey, amount=amount)
+        builder_top_ups=spec.BuilderTopUpRequests.of(
+            spec.BuilderTopUpRequest(pubkey=builder.pubkey, amount=amount)
         ),
     )
     yield from run_parent_execution_payload_processing(spec, state, requests)

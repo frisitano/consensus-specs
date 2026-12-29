@@ -391,20 +391,20 @@ def test_xmss_top_up_existing_validator(spec, state):
 @with_izar_and_later
 @spec_state_test
 def test_xmss_top_up_unknown_key_ignored(spec, state):
-    """
-    A top-up that names an unknown public key is ignored and does not create a
-    validator.
-    """
+    """An unknown top-up creates no validator and cannot block a valid deposit."""
     index = len(state.validators)
-    deposit = prepare_xmss_deposit(spec, index, 32)
-    deposit.is_top_up = True
+    unknown = prepare_xmss_deposit(spec, index, 32)
+    unknown.is_top_up = True
+    unknown.amount = spec.get_activation_churn_limit(state) + spec.Gwei(1)
+    deposit = prepare_xmss_deposit(spec, index + 1, 32)
+    state.pending_validator_deposits.append(unknown)
     state.pending_validator_deposits.append(deposit)
-    pre_balances = state.balances.copy()
 
     yield from run_process_pending_deposits(spec, state)
 
-    assert len(state.validators) == index
-    assert state.balances == pre_balances
+    assert len(state.validators) == index + 1
+    assert state.validators[index].pubkey == deposit.pubkey
+    assert state.balances[index] == deposit.amount
     assert len(state.pending_validator_deposits) == 0
 
 
